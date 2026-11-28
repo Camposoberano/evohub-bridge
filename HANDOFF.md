@@ -20,14 +20,17 @@ campanha, orçamento ou mensagens.
 - O schema existente basta (`leads_qualification.region` e campos comerciais de `conversations`);
   nenhuma migration/DDL foi criada. Estado não é deduzido pelo DDD. Conversas antigas ficam
   intocadas até a equipe revisá-las.
-- `E:\Projetos_Novos\sites\anuncio\dist\` e `dist-dashboard\` foram gerados para envio manual.
-  O proprietário ainda precisa subir a landing manualmente em `public_html/captar/`; métricas
-  da página começam após essa publicação e não são retroativas.
+- A landing `https://soberano.pro/captar/` e o bundle publicado responderam HTTP 200; o arquivo
+  `WhatsAppLanding-DisCsrle.js` corresponde ao build local e contém os eventos de medição. Desde
+  28/11 00h Fortaleza há **0 eventos `landing-funnel` e 0 conversas atribuídas à landing** no
+  banco. Isso significa que ainda não há ações registradas pelo JavaScript da página; a consulta
+  HTTP do agente não executa o JavaScript e não conta como visita da campanha.
+- `dist-dashboard/` está pronto, mas o destino ainda não. `https://painel.soberano.pro/` serve
+  Portainer, não o painel de anúncios; não enviar o build para esse host. Aguardar um subdomínio
+  separado configurado para o painel.
 
-Pendente do proprietário: enviar o conteúdo de `E:\Projetos_Novos\sites\anuncio\dist\` para
-`public_html/captar/` e o conteúdo de `dist-dashboard\` para a raiz de `https://painel.soberano.pro/`.
-Depois da publicação da landing, confirmar a primeira visita, o play e o clique; a primeira conversa
-que enviar a mensagem com referência poderá ser ligada à sessão. Nenhum evento é retroativo.
+Próximos passos: aguardar visitas reais à landing e conferir eventos/conversas por rota; definir um
+domínio seguro para `dist-dashboard/` antes de enviar o painel de anúncios. Nenhum evento é retroativo.
 
 ## ESTADO ATUAL — 2026-11-27, organização e segurança (25–26/11)
 
