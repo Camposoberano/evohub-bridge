@@ -46,16 +46,6 @@
       }
     },
     {
-      "code": "img_j2_producao",
-      "day": 1,
-      "type": "image",
-      "payload": {
-        "media_ref": { "day": 0, "slot": "producao_img" },
-        "caption": "📊 Produtividade que alimenta e dá resultado — Mega Sorgo Santa Elisa, safra 2027."
-      },
-      "asset": "producao-hectare.jpg"
-    },
-    {
       "code": "05",
       "day": 1,
       "type": "audio",
@@ -114,16 +104,6 @@
       }
     },
     {
-      "code": "v03_talhao",
-      "day": 1,
-      "type": "video",
-      "payload": {
-        "media_ref": { "day": 0, "slot": "previa_03_talhao" },
-        "caption": "🎬 Do talhão ao cocho: veja o ciclo do Mega Sorgo na prática."
-      },
-      "asset": "previa-03-do-talhao-ao-cocho.mp4"
-    },
-    {
       "code": "08",
       "day": 1,
       "type": "interactive",
@@ -144,16 +124,6 @@
           }
         ]
       }
-    },
-    {
-      "code": "v06_porte",
-      "day": 1,
-      "type": "video",
-      "payload": {
-        "media_ref": { "day": 0, "slot": "previa_06_porte" },
-        "caption": "🎬 Porte em escala real: o tamanho do Mega Sorgo na lavoura."
-      },
-      "asset": "previa-06-porte-em-escala-real.mp4"
     },
     {
       "code": "09",
@@ -346,16 +316,6 @@
       }
     },
     {
-      "code": "v04_seco",
-      "day": 2,
-      "type": "video",
-      "payload": {
-        "media_ref": { "day": 0, "slot": "previa_04_seco" },
-        "caption": "🎬 Vantagem no período seco: como o Mega Sorgo segura firme."
-      },
-      "asset": "previa-04-vantagem-no-periodo-seco.mp4"
-    },
-    {
       "code": "18",
       "day": 2,
       "type": "interactive",
@@ -398,16 +358,6 @@
       },
       "asset": "audio_02_-_fase_04.ogg",
       "script": "E a seca? Hoje o Brasil não tem mais a segurança de chuva de antes — tem o veranico, a safrinha apertada. O Mega Sorgo tem raiz profunda, que aproveita bem a água do solo e segura melhor o tempo seco. Resumindo: boa produção, boa resistência e qualidade. E é isso que importa pro senhor — não é vender mais, é ter mais *lucro*."
-    },
-    {
-      "code": "v07_colheita",
-      "day": 2,
-      "type": "video",
-      "payload": {
-        "media_ref": { "day": 0, "slot": "previa_07_colheita" },
-        "caption": "🎬 Colheita em campo real — o resultado na prática."
-      },
-      "asset": "previa-07-colheita-em-campo-real.mp4"
     },
     {
       "code": "21",
@@ -488,16 +438,6 @@
           }
         ]
       }
-    },
-    {
-      "code": "v05_safra",
-      "day": 3,
-      "type": "video",
-      "payload": {
-        "media_ref": { "day": 0, "slot": "previa_05_safra" },
-        "caption": "🎬 Safra 2027: só 5 kg/ha plantam até 1 hectare."
-      },
-      "asset": "previa-05-safra-2027-5kg-ha.mp4"
     },
     {
       "code": "25",
@@ -585,16 +525,6 @@
       }
     },
     {
-      "code": "img_j11_embrapa",
-      "day": 3,
-      "type": "image",
-      "payload": {
-        "media_ref": { "day": 0, "slot": "isca_silagem_capa" },
-        "caption": "📚 Cartilha da *Embrapa*: Sete passos para uma boa ensilagem de sorgo."
-      },
-      "asset": "isca-silagem-capa.png"
-    },
-    {
       "code": "31",
       "day": 3,
       "type": "list",
@@ -617,16 +547,6 @@
           }
         ]
       }
-    },
-    {
-      "code": "img_j12_curiosidade",
-      "day": 3,
-      "type": "image",
-      "payload": {
-        "media_ref": { "day": 0, "slot": "reativacao_header" },
-        "caption": "👀 Olha o *porte* do Mega Sorgo na lavoura."
-      },
-      "asset": "reativacao-header.jpg"
     },
     {
       "code": "video_invite",
