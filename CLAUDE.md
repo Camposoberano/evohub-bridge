@@ -57,6 +57,12 @@
 
 ## Decisões travadas (correções que NÃO se repetem)
 
+- **O número de teste do dono é sempre o mesmo (final 3320); NUNCA pedir outro (03/12/2026).** Ele
+  também é linha da casa (canal inativo), e número da casa não aciona automação. Quem se adapta é o
+  código: o webhook uazapi só processa a resposta dele enquanto estiver parado na campanha
+  `ensaio-dezembro-5895` (`esperaDeEnsaio`), armada por `ops/ensaio-dezembro.ts`. Para outro ensaio,
+  reusar esse caminho. O número completo não vai para o repositório (é público).
+
 - **Macros do Chatwoot no 5895/6836 operam sobre o 7d, NÃO o funil antigo (2026-11-19, commit `b3816fb`).**
   Depois de desligar o antigo, as macros (Iniciar Funil, Enviar Preço, etc.) davam **404**: `funil-control`
   usava `funnelId = mainFunnelForChannel` (= antigo) e despachava pro webhook n8n morto. Fix: quando

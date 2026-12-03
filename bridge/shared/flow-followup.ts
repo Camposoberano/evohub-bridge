@@ -63,3 +63,16 @@ export function reforcoLiberado(input: {
   const cfg: PaceConfig = { ...PACE_PADRAO, ...(input.pace ?? {}), endAt: undefined };
   return dentroDaJanela(cfg, now) && input.enviadosHoje < followup.dailyCap;
 }
+
+/** Campanha temporária de teste criada por `ops/ensaio-dezembro.ts`. */
+export const CAMPANHA_ENSAIO_ID = "ensaio-dezembro-5895";
+
+/**
+ * Número da casa não aciona automação (evita laço entre linhas nossas). Única exceção: ele está
+ * parado numa pergunta do ensaio, que só existe enquanto o teste está armado.
+ */
+export function esperaDeEnsaio(
+  estado: { campaign_id?: string | null; step_id?: string | null } | null,
+): boolean {
+  return estado?.campaign_id === CAMPANHA_ENSAIO_ID && Boolean(estado.step_id);
+}
