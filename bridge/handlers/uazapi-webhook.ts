@@ -16,6 +16,8 @@ import { marketingConsentChoice, recordMarketingConsent } from "../shared/market
 import { stopContactAutomation } from "../shared/stop-contact.ts";
 import { ensureNoPurchaseLabels } from "../shared/commercial-outcome-labels.ts";
 import { continueFlowOnReply } from "../shared/flow-inbound.ts";
+import { esperaDeEnsaio } from "../shared/flow-followup.ts";
+import { findWaitingFlow } from "../shared/flow-state.ts";
 import { BOTAO_CAMPANHA_DEZEMBRO } from "../shared/flow-followup.ts";
 import {
   isLogisticaIntent,
@@ -382,6 +384,20 @@ async function handleInbound(db: ReturnType<typeof admin>, p: Json, rawEventId =
       // sem isso o alerta que cai no 11910 aciona o bot de intenção, que responde pro 5895,
       // que ingere de volta: laço entre dois números da casa.
       if (msg.from && await isNumeroDaCasa(db, msg.from)) {
+        try {
+          if (esperaDeEnsaio(await findWaitingFlow(db, msg.from, String(channel.id)))) {
+            await continueFlowOnReply(
+              db,
+              channel as Json,
+              msg.from,
+              msg.menuClickId ?? null,
+              msg.content,
+            );
+            continue;
+          }
+        } catch (error) {
+          console.error("uazapi: resposta do ensaio falhou", error);
+        }
         console.log(
           "entrada de número interno: automação ignorada,",
           sufixoContato(msg.from),

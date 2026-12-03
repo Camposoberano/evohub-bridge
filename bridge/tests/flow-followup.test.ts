@@ -1,5 +1,12 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/assert_equals.ts";
-import { alvosDeEspera, esperaVelhaDemais, reforcoLiberado } from "../shared/flow-followup.ts";
+import { assert } from "https://deno.land/std@0.224.0/assert/assert.ts";
+import {
+  alvosDeEspera,
+  CAMPANHA_ENSAIO_ID,
+  esperaDeEnsaio,
+  esperaVelhaDemais,
+  reforcoLiberado,
+} from "../shared/flow-followup.ts";
 import { findExpiredWaitsPorAlvo } from "../shared/flow-state.ts";
 import type { FlowStep } from "../shared/flow.ts";
 
@@ -67,4 +74,11 @@ Deno.test("reforço respeita janela, prazo próprio, teto e pausa", () => {
     }),
     false,
   );
+});
+
+Deno.test("número da casa só responde fluxo enquanto está parado no ensaio", () => {
+  assert(esperaDeEnsaio({ campaign_id: CAMPANHA_ENSAIO_ID, step_id: "dez_oferta" }));
+  assert(!esperaDeEnsaio({ campaign_id: CAMPANHA_ENSAIO_ID, step_id: null }));
+  assert(!esperaDeEnsaio({ campaign_id: "mega-sorgo-5895-dezembro-2026", step_id: "dez_oferta" }));
+  assert(!esperaDeEnsaio(null));
 });
