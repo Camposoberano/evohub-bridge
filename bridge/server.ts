@@ -216,6 +216,7 @@ const port = Number(Deno.env.get("PORT") ?? "8000");
 const version = {
   app: "evohub-bridge",
   features: [
+    "disparo-dezembro-reforco-travado",
     "uazapi-template-button-visible-title",
     "seven-day-approved-photos-no-short-clips",
     "wa-6836-n8n-shared-funnel",
@@ -422,7 +423,7 @@ const version = {
     "flow-passive-reply-wait",
     "flow-image-chatwoot-mirror",
   ],
-  build: "2026-12-03-uazapi-button-title",
+  build: "2026-12-03-disparo-dezembro",
 };
 
 // Momento em que ESTE processo subiu. `build` e `features` são escritos à mão e não mudam
@@ -1557,8 +1558,11 @@ async function runRecoveryChain() {
 const CAMPAIGN_QUEUE_INTERVAL_MS = 60_000;
 const BLACK_FRIDAY_5895_CAMPAIGN_ID = "black-friday-mega-sorgo-5895-2026-11-12";
 const AUDIENCE_120D_5895_CAMPAIGN_ID = "mega-sorgo-5895-120d-2026-11-24";
+const DEZEMBRO_5895_CAMPAIGN_ID = "mega-sorgo-5895-dezembro-2026";
 const isRecentAudienceCampaign = (id: string): boolean =>
-  id === BLACK_FRIDAY_5895_CAMPAIGN_ID || id === AUDIENCE_120D_5895_CAMPAIGN_ID;
+  id === BLACK_FRIDAY_5895_CAMPAIGN_ID || id === AUDIENCE_120D_5895_CAMPAIGN_ID ||
+  id === DEZEMBRO_5895_CAMPAIGN_ID;
+const TRES_DIAS_MS = 3 * 24 * 60 * 60_000;
 
 function startCampaignQueueLoop() {
   if (optionalEnv("CAMPAIGN_QUEUE_ENABLED") === "false") return;
@@ -1583,9 +1587,12 @@ function startCampaignQueueLoop() {
         );
       }
       const state = await readCampaigns();
-      const rotationSnapshots = await Promise.all(ROTATION_CAMPAIGNS.map(async (campaignId) => {
-        const camp = state.campaigns.find((c) => c.id === campaignId);
-        if (!camp?.flow) throw new Error(`campanha da rotação ausente: ${campaignId}`);
+      // Campanha ainda não cadastrada (código publicado antes do setup) fica fora da rodada.
+      const cadastradas = ROTATION_CAMPAIGNS.filter((id) =>
+        state.campaigns.some((c) => c.id === id && c.flow)
+      );
+      const rotationSnapshots = await Promise.all(cadastradas.map(async (campaignId) => {
+        const camp = state.campaigns.find((c) => c.id === campaignId)!;
         const [pending, sentToday, lastSentAt] = await Promise.all([
           pendentesElegiveis(db, campaignId),
           enviadosHoje(db, campaignId),
@@ -1687,6 +1694,9 @@ function startCampaignQueueLoop() {
               phone: item.contact_key,
               route: ch.route,
               allowOpenAndRecent: isRecentAudienceCampaign(campaignId),
+              inboundDesde: campaignId === DEZEMBRO_5895_CAMPAIGN_ID
+                ? Date.now() - TRES_DIAS_MS
+                : undefined,
             });
           } catch (error) {
             const motivo = error instanceof Error
@@ -1725,7 +1735,7 @@ function startCampaignQueueLoop() {
           // A decisão inicial evita reservar quando já sabemos que é cedo. Revalidamos
           // depois da reserva e do preflight: outra réplica pode ter concluído um envio
           // enquanto este worker aguardava chamadas externas.
-          const freshSnapshots = await Promise.all(ROTATION_CAMPAIGNS.map(async (id) => {
+          const freshSnapshots = await Promise.all(cadastradas.map(async (id) => {
             const source = rotationSnapshots.find((snapshot) => snapshot.campaignId === id)!;
             const [pending, sentToday, lastSentAt] = await Promise.all([
               pendentesElegiveis(db, id), enviadosHoje(db, id), ultimoEnvioAt(db, id),

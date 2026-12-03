@@ -1,0 +1,82 @@
+{
+  "id": "mega-sorgo-5895-dezembro-2026",
+  "name": "Mega Sorgo Santa Elisa — dezembro — 5895",
+  "template": "",
+  "language": "pt_BR",
+  "steps": [],
+  "delayMin": 0,
+  "delayMax": 0,
+  "pace": {
+    "capInicial": 44,
+    "capIncremento": 0,
+    "capMaximo": 44,
+    "horaInicio": 7,
+    "horaFim": 20,
+    "endAt": "2026-12-26T23:00:00Z"
+  },
+  "followup": { "endAt": "2026-12-30T23:00:00Z", "dailyCap": 44, "ativo": true },
+  "flow": {
+    "uazapiOnly": true,
+    "startId": "dez_oferta",
+    "steps": [
+      {
+        "id": "dez_oferta",
+        "kind": "buttons",
+        "text": "🌱 *Mega Sorgo Santa Elisa*\n\nQuer receber os valores e as condições para o seu plantio?",
+        "imageUrl": "__FOTO__",
+        "buttons": [
+          { "id": "dez_2026_oferta_sim", "title": "Ver oferta" },
+          { "id": "dez_2026_depois", "title": "Deixar para depois" },
+          { "id": "dez_2026_sair", "title": "Não quero receber" }
+        ],
+        "branches": {
+          "dez_2026_oferta_sim": "dez_preco",
+          "dez_2026_depois": "dez_depois",
+          "dez_2026_sair": "dez_fim"
+        },
+        "fallbackNext": "dez_humano",
+        "timeoutMin": 4320,
+        "onTimeout": "dez_reforco"
+      },
+      {
+        "id": "dez_reforco",
+        "kind": "buttons",
+        "text": "Posso ajudar com alguma informação sobre o Mega Sorgo?",
+        "buttons": [
+          { "id": "dez_2026_preco", "title": "Ver preço" },
+          { "id": "dez_2026_duvida", "title": "Tirar dúvida" },
+          { "id": "dez_2026_sair", "title": "Não quero receber" }
+        ],
+        "branches": {
+          "dez_2026_preco": "dez_preco",
+          "dez_2026_duvida": "dez_humano",
+          "dez_2026_sair": "dez_fim"
+        },
+        "fallbackNext": "dez_humano"
+      },
+      {
+        "id": "dez_preco",
+        "kind": "text",
+        "text": "🌱 *Mega Sorgo Santa Elisa — pacotes e valores*\n\n• *2 kg* — até ½ hectare → *R$ 179,90*\n• *4 kg* — até 1 hectare → *R$ 341,62*\n• *10 kg* — até 2 hectares → *R$ 764,15*\n• *20 kg* — até 4 hectares → *R$ 1.437,90*\n\n🚚 Frete grátis para todo o Brasil.\n📐 Acima de 4 hectares, me diga sua área e cidade/UF que calculamos o volume certo pra você.",
+        "pedirHumano": true,
+        "handoffContexto": { "campanha": "mega-sorgo-5895-dezembro-2026", "pedido": "preco" },
+        "next": "dez_fim"
+      },
+      {
+        "id": "dez_humano",
+        "kind": "text",
+        "text": "Certo! Vou chamar nosso consultor para te responder por aqui.",
+        "pedirHumano": true,
+        "handoffContexto": { "campanha": "mega-sorgo-5895-dezembro-2026", "pedido": "atendimento" },
+        "next": "dez_fim"
+      },
+      {
+        "id": "dez_depois",
+        "kind": "text",
+        "text": "Combinado. Quando quiser saber sobre o Mega Sorgo, é só chamar por aqui. 🌱",
+        "next": "dez_fim"
+      },
+      { "id": "dez_fim", "kind": "end" }
+    ]
+  }
+}

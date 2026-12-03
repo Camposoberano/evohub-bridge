@@ -6,6 +6,7 @@
 import { publicTable, type DbClient } from "./supabase.ts";
 import { equivalentBrazilianPhoneKeys } from "./phone-keys.ts";
 import type { FlowPosition } from "./flow-runner.ts";
+import { type AlvoDeEspera, ATRASO_MAXIMO_MIN } from "./flow-followup.ts";
 
 export type FlowStateRow = {
   campaign_id: string;
@@ -364,4 +365,36 @@ export async function findExpiredWaits(
     .limit(limite);
   if (error) throw error;
   return (data ?? []) as FlowStateRow[];
+}
+
+/**
+ * Esperas que podem seguir por timeout, consultadas por step.
+ *
+ * Buscar "as 200 mais antigas" sem filtrar travava a fila: perguntas sem timeout ocupavam a
+ * cabeça e nenhum reforço posterior era alcançado. O piso de data impede que o conserto
+ * solte reforços vencidos há dias.
+ */
+export async function findExpiredWaitsPorAlvo(
+  db: DbClient,
+  alvos: AlvoDeEspera[],
+  limite = 200,
+  now = Date.now(),
+): Promise<FlowStateRow[]> {
+  const iso = (minutos: number) => new Date(now - minutos * 60_000).toISOString();
+  const rows: FlowStateRow[] = [];
+  for (const alvo of alvos) {
+    const { data, error } = await publicTable(db, "campaign_flow_state")
+      .select(
+        "campaign_id,contact_key,conversation_id,channel_id,step_id,waiting_since,status",
+      )
+      .eq("status", "waiting")
+      .eq("step_id", alvo.stepId)
+      .gte("waiting_since", iso(alvo.maxMin + ATRASO_MAXIMO_MIN))
+      .lte("waiting_since", iso(alvo.minMin))
+      .order("waiting_since", { ascending: true })
+      .limit(limite);
+    if (error) throw error;
+    rows.push(...(data ?? []) as FlowStateRow[]);
+  }
+  return rows;
 }
