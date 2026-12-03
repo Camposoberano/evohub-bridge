@@ -11,7 +11,9 @@
 import { claimDelivery, type DbClient } from "./supabase.ts";
 import { readCampaigns } from "./campaigns.ts";
 import { escolherListener } from "./keyword-listeners.ts";
-import { dentroDaJanela, PACE_PADRAO } from "./campaign-pace.ts";
+import { dentroDaJanela, inicioDoDiaBrt, PACE_PADRAO } from "./campaign-pace.ts";
+import { alvosDeEspera, esperaVelhaDemais, reforcoLiberado } from "./flow-followup.ts";
+import { validarContatoAntesDaCampanha } from "./campaign-preflight.ts";
 import { EMBRAPA_5895_CAMPAIGN_ID, resolveEmbrapaOfferReply, shouldDeferEmbrapaPdf } from "./embrapa-offer-reply.ts";
 import { getHybridRoute } from "./hybrid.ts";
 import {
@@ -45,6 +47,7 @@ import {
   findDeferredFlowForContact,
   findDeferredFlows,
   findExpiredWaits,
+  findExpiredWaitsPorAlvo,
   findWaitingFlow,
   findWaitingFlowPorVariante,
   flowRefDoContato,
@@ -502,6 +505,18 @@ export async function iniciarFluxoPorPalavra(
   return r.enviados > 0;
 }
 
+const eventoDeReforco = (campaignId: string): string => `campaign_followup:${campaignId}`;
+
+/** Reservas de reforço desde 00h BRT. Erro propaga: sem saber o teto, não envia. */
+async function reforcosDeHoje(db: DbClient, campaignId: string, now: number): Promise<number> {
+  const { count, error } = await db.from("events")
+    .select("id", { count: "exact", head: true })
+    .eq("event_type", eventoDeReforco(campaignId))
+    .gte("received_at", inicioDoDiaBrt(now));
+  if (error) throw error;
+  return count ?? 0;
+}
+
 /**
  * Segue os fluxos cuja espera venceu.
  *
@@ -511,19 +526,26 @@ export async function iniciarFluxoPorPalavra(
  */
 export async function pumpFlowTimeouts(
   db: DbClient,
-  minutosMin = 5,
   now = Date.now(),
 ): Promise<{ avaliados: number; seguiram: number; bloqueados: number }> {
   const resultado = { avaliados: 0, seguiram: 0, bloqueados: 0 };
-  const pendentes = await findExpiredWaits(db, minutosMin, 200, now);
+  const state = await readCampaigns();
+  const pendentes = await findExpiredWaitsPorAlvo(db, alvosDeEspera(state.campaigns), 200, now);
+  // Step de fluxo publicado (goto) não aparece nas campanhas: mantém a busca ampla para ele.
+  if (gotoHabilitado()) pendentes.push(...await findExpiredWaits(db, 5, 200, now));
   if (!pendentes.length) return resultado;
 
-  const state = await readCampaigns();
+  const vistos = new Set<string>();
+  // Um reforço por rodada em cada campanha com teto: o atraso de uma noite não vira rajada.
+  const reforcadas = new Set<string>();
   for (const p of pendentes) {
     if (!p.step_id) continue;
-    resultado.avaliados++;
+    const chave = `${p.campaign_id}|${p.contact_key}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
     const camp = state.campaigns.find((c) => c.id === p.campaign_id);
-    if (!camp?.flow) continue;
+    if (!camp?.flow || reforcadas.has(camp.id)) continue;
+    resultado.avaliados++;
     // Fluxo ativo: o alvo de um goto (se houver) ou o da campanha. Off → sempre camp.flow.
     const flowRef0 = await flowRefAtivo(db, p.campaign_id, p.contact_key);
     const fluxo = await resolverFluxoAtivo(db, camp.flow, flowRef0);
@@ -531,6 +553,11 @@ export async function pumpFlowTimeouts(
     if (!step) continue;
     if (!esperaVencida(step, p.waiting_since ?? undefined, now)) continue;
     if (!step.onTimeout) continue;
+    if (esperaVelhaDemais(step, p.waiting_since, now)) continue;
+    if (camp.followup) {
+      const enviadosHoje = await reforcosDeHoje(db, camp.id, now);
+      if (!reforcoLiberado({ followup: camp.followup, pace: camp.pace, enviadosHoje, now })) continue;
+    }
 
     const { data: canal } = await db.from("channels")
       .select(
@@ -562,6 +589,79 @@ export async function pumpFlowTimeouts(
     if (bloqueio) {
       resultado.bloqueados++;
       await encerrarFluxoPorDesfecho(db, p, canal as Json, bloqueio);
+      continue;
+    }
+
+    if (camp.followup) {
+      try {
+        const ch = await flowChannelFor(db, canal as Json);
+        const elegivel = await validarContatoAntesDaCampanha({
+          db,
+          channelId: String(canal.id),
+          channelName: String((canal as Json).name ?? ""),
+          phone: p.contact_key,
+          route: ch.route,
+          allowOpenAndRecent: true,
+          inboundDesde: Date.parse(String(p.waiting_since)),
+          now,
+        });
+        if (!elegivel.eligible) {
+          resultado.bloqueados++;
+          await saveFlowPosition(db, camp.id, p.contact_key, { stepId: null, done: true }, {
+            conversationId: p.conversation_id,
+            channelId: String(canal.id),
+          });
+          console.log("flow-timeout: reforço cancelado", camp.id, p.contact_key.slice(-4), elegivel.reason);
+          continue;
+        }
+        // Reserva antes de enviar: resultado incerto conta no teto e nunca é repetido.
+        if (!await claimFlowStep(db, camp.id, p.contact_key, p.step_id)) continue;
+        reforcadas.add(camp.id);
+        const { error } = await db.from("events").insert({
+          source: "campanha",
+          event_type: eventoDeReforco(camp.id),
+          channel_id: canal.id ?? null,
+          payload: { contact_suffix: p.contact_key.slice(-4), step: step.onTimeout },
+        });
+        if (error) {
+          await saveFlowPosition(db, camp.id, p.contact_key, {
+            stepId: p.step_id,
+            waitingSince: p.waiting_since ?? new Date(now).toISOString(),
+          }, { conversationId: p.conversation_id, channelId: String(canal.id) });
+          throw error;
+        }
+        try {
+          const vars = await varsDoContato(db, String(canal.id), p.contact_key);
+          const efeitos = efeitosDoFluxo(db, canal as Json, p.contact_key, vars, p.conversation_id, fluxo);
+          const r = await runFlow(
+            fluxo,
+            ch,
+            p.contact_key,
+            step.onTimeout,
+            now,
+            gravadorDeFluxo(db, canal as Json, p.contact_key),
+            vars,
+            efeitos,
+          );
+          await saveFlowPosition(
+            db,
+            camp.id,
+            p.contact_key,
+            r.enviados > 0 ? r.position : { stepId: null, done: true },
+            { conversationId: p.conversation_id, channelId: String(canal.id) },
+          );
+          if (r.enviados > 0) resultado.seguiram++;
+          console.log("flow-timeout:", camp.id, p.contact_key.slice(-4), `reforço enviados=${r.enviados}`);
+        } catch (e) {
+          await saveFlowPosition(db, camp.id, p.contact_key, { stepId: null, done: true }, {
+            conversationId: p.conversation_id,
+            channelId: String(canal.id),
+          });
+          throw e;
+        }
+      } catch (e) {
+        console.error("flow-timeout reforço erro:", p.contact_key.slice(-4), descreveErro(e));
+      }
       continue;
     }
 

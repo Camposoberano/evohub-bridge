@@ -3,6 +3,7 @@
 import { admin } from "./supabase.ts";
 import type { Flow } from "./flow.ts";
 import type { PaceConfig } from "./campaign-pace.ts";
+import type { FollowupConfig } from "./flow-followup.ts";
 
 const BUCKET = "soberano-config";
 const FILE = "campaigns.json";
@@ -40,6 +41,8 @@ export type Campaign = {
   paceStartAt?: string;
   /** Vídeo da etapa seguinte após esta espera sem resposta (minutos). */
   autoVideoAfterMin?: number;
+  /** Travas do reforço por timeout (shared/flow-followup.ts): prazo, teto diário e pausa. */
+  followup?: FollowupConfig;
 };
 export type Target = { campaignId: string; status: "awaiting" | "active" | "done"; step: number; ts: string };
 export type CampaignState = { campaigns: Campaign[]; targets: Record<string, Target> };

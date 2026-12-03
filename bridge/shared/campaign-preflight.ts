@@ -5,6 +5,7 @@ import type { DbClient } from "./supabase.ts";
 import { deriveOutcome } from "./outcome-labels.ts";
 import { getDirectUazapiRoute, type HybridRoute } from "./hybrid.ts";
 import { instGet, instPost } from "./uazapi.ts";
+import { MEGA_SORGO_7D_VERSION } from "./mega-sorgo-7d-content.ts";
 
 type Json = Record<string, unknown>;
 
@@ -125,6 +126,11 @@ export async function validarContatoAntesDaCampanha(input: {
   route: HybridRoute | null;
   /** Público de reativação já congelado a partir de inbound nos últimos 60 dias. */
   allowOpenAndRecent?: boolean;
+  /**
+   * Com `allowOpenAndRecent`, conversa aberta deixa de impedir, mas entrada desde este
+   * instante, pedido, orçamento e funil de 7 dias em andamento continuam impedindo.
+   */
+  inboundDesde?: number;
   now?: number;
 }): Promise<CampaignPreflightResult> {
   const { db } = input;
@@ -181,7 +187,7 @@ export async function validarContatoAntesDaCampanha(input: {
     for (let offset = 0; offset < contactIds.length; offset += 100) {
       const batch = contactIds.slice(offset, offset + 100);
       const { data, error } = await db.from("conversations")
-        .select("id,status,outcome,labels")
+        .select("id,status,outcome,labels,chatwoot_conversation_id")
         .in("contact_id", batch)
         .in("channel_id", channelIds);
       if (error) throw error;
@@ -218,11 +224,14 @@ export async function validarContatoAntesDaCampanha(input: {
   const conversationIds = conversations.map((conversation) =>
     String(conversation.id)
   );
-  if (!input.allowOpenAndRecent && conversationIds.length) {
+  const entradaDesde = input.allowOpenAndRecent
+    ? input.inboundDesde
+    : now - TRINTA_DIAS_MS;
+  if (entradaDesde !== undefined && conversationIds.length) {
     const [recentInbound, orders, quotes] = await Promise.all([
       db.from("messages").select("id").in("conversation_id", conversationIds)
         .eq("direction", "in")
-        .gte("sent_at", new Date(now - TRINTA_DIAS_MS).toISOString())
+        .gte("sent_at", new Date(entradaDesde).toISOString())
         .limit(1),
       db.from("orders").select("id,stage")
         .in("conversation_id", conversationIds),
@@ -235,9 +244,24 @@ export async function validarContatoAntesDaCampanha(input: {
     if (recentInbound.data?.length) {
       return {
         eligible: false,
-        reason:
-          "cliente enviou mensagem a um número da empresa nos últimos 30 dias",
+        reason: input.allowOpenAndRecent
+          ? "cliente enviou mensagem recente a um número da empresa"
+          : "cliente enviou mensagem a um número da empresa nos últimos 30 dias",
       };
+    }
+    const chatwootIds = conversations
+      .map((conversation) => Number(conversation.chatwoot_conversation_id))
+      .filter((id) => Number.isFinite(id) && id > 0);
+    if (input.allowOpenAndRecent && chatwootIds.length) {
+      const { data, error } = await db.from("sales_sequences")
+        .select("chatwoot_conversation_id")
+        .eq("funnel", MEGA_SORGO_7D_VERSION).eq("status", "running")
+        .in("chatwoot_conversation_id", chatwootIds)
+        .limit(1);
+      if (error) throw error;
+      if (data?.length) {
+        return { eligible: false, reason: "contato no funil de 7 dias" };
+      }
     }
     if (
       (orders.data ?? []).some((order: Json) => order.stage !== "cancelado")

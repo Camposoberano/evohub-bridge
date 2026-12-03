@@ -8,10 +8,13 @@ Deno.test("reconhece recusa explícita com variações de acento", () => {
   assertEquals(isNegativeIntent("sair da lista"), true);
   assertEquals(isNegativeIntent("No momento não irei adquirir,obrigado"), true);
   assertEquals(isNegativeIntent("Não quero comprar agora"), true);
+  assertEquals(isNegativeIntent("Não quero receber"), true);
+  assertEquals(isNegativeIntent("não quero mais receber mensagens"), true);
 });
 
 Deno.test("não transforma qualquer frase com não em recusa", () => {
   assertEquals(isNegativeIntent("Não quero atrapalhar"), false);
   assertEquals(isNegativeIntent("Não sei o preço"), false);
   assertEquals(isNegativeIntent("O senhor não planta?"), false);
+  assertEquals(isNegativeIntent("Não quero receber o boleto, quero pix"), false);
 });

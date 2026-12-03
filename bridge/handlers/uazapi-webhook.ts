@@ -16,6 +16,7 @@ import { marketingConsentChoice, recordMarketingConsent } from "../shared/market
 import { stopContactAutomation } from "../shared/stop-contact.ts";
 import { ensureNoPurchaseLabels } from "../shared/commercial-outcome-labels.ts";
 import { continueFlowOnReply } from "../shared/flow-inbound.ts";
+import { BOTAO_CAMPANHA_DEZEMBRO } from "../shared/flow-followup.ts";
 import {
   isLogisticaIntent,
   isNutricaoIntent,
@@ -551,6 +552,9 @@ async function handleUazapiClick(
     await handleMenuClick(db, channel, from, id, acct, inboundMessageId);
     return;
   }
+  // Botão da campanha de dezembro é respondido só pelo fluxo; sem isto o clique
+  // inscrevia o lead no funil antes de o fluxo consumir a resposta.
+  if (id.startsWith(BOTAO_CAMPANHA_DEZEMBRO)) return;
   const domain = clickDomain(id);
   if (
     domain === "mega_sorgo" &&
