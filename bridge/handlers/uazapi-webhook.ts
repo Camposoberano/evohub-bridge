@@ -28,6 +28,7 @@ import { autoEnrollFunil } from "./funil-enroll.ts";
 import { sendFirstAdFunnelPieceNow } from "../shared/ad-opening.ts";
 import { autoPauseFunil } from "../shared/funnel-state.ts";
 import { isRestoredFunnelButton } from "../shared/restored-funnel-buttons.ts";
+import { uazapiButtonFields } from "../shared/uazapi-button-fields.ts";
 import {
   normalizeHybridButtonReply,
   normalizeHybridMenuClick,
@@ -995,8 +996,9 @@ async function parseUazapiMessage(
     getString(context, "direction"),
   ) ?? (fromMe ? "outgoing" : "incoming");
   const messageContent = getJson(message, "content");
+  const buttonFields = uazapiButtonFields(message);
   const rawMenuClickId = firstString(
-    getString(message, "buttonOrListid"),
+    buttonFields.id,
     getString(messageContent, "buttonOrListid"),
     getString(messageContent, "selectedRowID"),
     getString(getJson(messageContent, "singleSelectReply"), "selectedRowID"),
@@ -1013,6 +1015,7 @@ async function parseUazapiMessage(
   ) ?? "text";
 
   const content = firstString(
+    buttonFields.title,
     getString(message, "content"),
     getString(getJson(message, "content"), "text"),
     getString(getJson(message, "content"), "body"),

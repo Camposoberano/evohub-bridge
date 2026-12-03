@@ -216,6 +216,7 @@ const port = Number(Deno.env.get("PORT") ?? "8000");
 const version = {
   app: "evohub-bridge",
   features: [
+    "uazapi-template-button-visible-title",
     "seven-day-approved-photos-no-short-clips",
     "wa-6836-n8n-shared-funnel",
     "sync-facebook",
@@ -421,7 +422,7 @@ const version = {
     "flow-passive-reply-wait",
     "flow-image-chatwoot-mirror",
   ],
-  build: "2026-12-01-7d-approved-content",
+  build: "2026-12-03-uazapi-button-title",
 };
 
 // Momento em que ESTE processo subiu. `build` e `features` são escritos à mão e não mudam

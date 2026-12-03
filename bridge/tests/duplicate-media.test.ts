@@ -87,16 +87,21 @@ for (const failure of ["timeout", "http500", "invalid-body"]) {
       Object.keys(keys).map((key) => [key, Deno.env.get(key)]),
     );
     let sends = 0;
+    let receiptQueries = 0;
     try {
       for (const [key, value] of Object.entries(keys)) Deno.env.set(key, value);
       globalThis.fetch = async (url) => {
-        if (String(url).includes("provider.invalid")) {
+        if (String(url).includes("provider.invalid/send/media")) {
           sends++;
           if (failure === "timeout") {
             throw new DOMException("timeout", "AbortError");
           }
           if (failure === "http500") return Response.json({}, { status: 500 });
           return new Response("invalid", { status: 200 });
+        }
+        if (String(url).includes("provider.invalid/message/find")) {
+          receiptQueries++;
+          return Response.json({ messages: [] });
         }
         return Response.json([]);
       };
@@ -117,6 +122,7 @@ for (const failure of ["timeout", "http500", "invalid-body"]) {
         UncertainDeliveryError,
       );
       assertEquals(sends, 1);
+      assertEquals(receiptQueries, 1);
     } finally {
       globalThis.fetch = original;
       for (const [key, value] of Object.entries(prior)) {
