@@ -57,6 +57,17 @@
 
 ## Decisões travadas (correções que NÃO se repetem)
 
+- **Clique em botão pela Uazapi pode chegar sem id: o título vem no lugar (04/12/2026).** Payload
+  real: `buttonOrListid` vazio, `content.selectedID` e `vote` = título; a Meta entrega o mesmo toque
+  como `type: "button"`. Fluxo casa pelo título exato (`respostaPorTitulo`) e, se o lead espera num
+  botão da campanha, o handler de menu antigo não roda (`toqueEsperadoPelaCampanhaDezembro`) — senão
+  "Ver preço"/"Tirar dúvida" viram `menu_preco`/`menu_humano` e o lead recebe resposta em dobro.
+  **Antes de diagnosticar botão que "não funciona", ler o payload gravado em `events`** (o primeiro
+  conserto, só pelo prefixo do id, não resolveu).
+- **Campanha de Natal 5895 ATIVADA em 04/12/2026: 1º envio 05/12 07h, 44/dia, aberturas até 26/12,
+  reforço até 30/12.** Dono decidiu MANTER as legendas dos vídeos como estão na automação (com
+  "140t/ha" e "5 metros"), avisado do risco; não reescrever sem pedido. Pausar/alterar = só com
+  pedido do dono; não recadastrar (a fila já existe).
 - **Campanha de Natal 5895: botão de preço e de vídeo entregam o conteúdo das automações já salvas
   (04/12/2026).** Dono não quer mandar preço à mão nem texto novo: "Ver preço" = 4 artes
   `mega-sorgo/preco_*` com as legendas do n8n "Soberano 5895 — Preço" + lista de pacotes; "Ver vídeo"

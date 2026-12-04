@@ -1,5 +1,42 @@
 # HANDOFF — Soberano (EVO Hub + Chatwoot + Bridge + Dashboard)
 
+## ESTADO ATUAL — 2026-12-04, campanha de Natal no 5895 ativada
+
+**Build:** SERVIDOR publicado no `main` `875f89c` (PR 60), ~11h10 BRT de 04/12, de dia por escolha
+do dono, com o disparador n8n `pQFCtRhzQTKqXTjS` pausado e reativado. PRs 56–61 desta frente.
+
+**Campanha `mega-sorgo-5895-dezembro-2026`:** cadastrada 04/12 ~11h30; às 11h32 estava com 1.257
+`pending`, 0 enviados. 1º envio 05/12 a partir das 07h, 44/dia (07–20h), aberturas até 26/12
+(alcança ~968), reforço 72h sem resposta até 30/12, máx. 44/dia. Campanha de ensaio removida.
+
+**Feito:** arte nova de Natal (`ops/natal/`); botões Ver preço (4 artes + lista) / Ver vídeo (5
+vídeos) / Não quero receber; clique sem id da Uazapi tratado pelo título; botão da campanha não
+aciona o menu antigo; script de cadastro corrigido (mídia imagem).
+
+**Verificado no número de teste:** Ver preço + escolha de pacote → consultor; Ver vídeo → 5 vídeos
++ botões. Testes locais: 573 passam, 3 falham (`funil-recovery-target`, 2 `media-relay-retry`, já
+falhavam antes); `deno check bridge/server.ts` ok.
+
+**NÃO verificado:** "Não quero receber" e reforço de 72h no aparelho; resposta única em "Tirar
+dúvida" depois do PR 60 (dono disse que deu certo, o banco não mostrou toque após a publicação).
+
+**Pendente:**
+1. 05/12 de manhã: conferir fila (`sent`/`failed`), ≤44, só 07–20h, recibos, toques, pedidos de
+   consultor (alguém precisa responder rápido).
+2. Linha `[unsupported]` no Chatwoot ao lado de mensagens com botão (aparentemente eco
+   `smb_message_echoes` interativo da Meta) — filtrar no bridge.
+3. 547 peças vencidas do funil 7d paradas (cartão de tarefa proposto, não iniciado).
+4. Alerta de token social 401 (Mega Sorgo Santa Elisa e sorgo brasileiro) visto em 04/12.
+5. Sequências 7d `running` antigas sem peça pendente excluem ~66 contatos do público.
+6. Observado só no código, não testado: macro de preço fora do 7d despacha para n8n desligado;
+   quem veio da Black Friday e pede preço ainda recebe a oferta BF.
+7. Trabalho do Codex (motor de 4 etapas) está só no commit local `backup/dezembro-wip-20261203`;
+   repositório é público, não dar push sem decisão do dono.
+8. claude-mem sem salvar desde 21/10 (observador deslogado): rodar `/login`.
+
+**Como parar a campanha:** só a pedido do dono; pausar os itens `pending` da `campaign_queue`
+dessa campanha (e `followup.ativo=false` para o reforço).
+
 ## ESTADO ATUAL — 2026-11-28, atribuição da landing e classificação comercial
 
 Commit `f0806ad` publicado no `main`. O SERVIDOR (`d0plz48dmc4vifpfhsonvvdx`) e o PAINEL
