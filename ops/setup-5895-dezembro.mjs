@@ -64,7 +64,7 @@ for (const row of rows.sort((a, b) =>
 for (const step of campaign.flow.steps) {
   const url = step.imageUrl ?? step.media?.url;
   if (!url) continue;
-  const tipo = step.imageUrl ? "image/" : "video/";
+  const tipo = step.media?.type === "video" ? "video/" : "image/";
   const head = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(20000) });
   if (!head.ok || !String(head.headers.get("content-type")).startsWith(tipo)) {
     throw new Error(`Mídia inacessível no passo ${step.id}`);
