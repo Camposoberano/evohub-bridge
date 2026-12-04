@@ -10,6 +10,8 @@ regras de produto/funil, aqui. Produção builda do `main` (o `master` ficou par
 
 ## Decisões travadas (correções que NÃO se repetem)
 
+- **Botão de WhatsApp: a Uazapi pode entregar só o título no lugar do id.** Ler o payload gravado
+  em `events` antes de diagnosticar; detalhes e a campanha de Natal 5895 em `CLAUDE.md`.
 - **Mega Sorgo 7 dias: vídeos curtos editados são para redes sociais, não para a conversa.**
   O dono avaliou que a narração recortada com trilha soa sem contexto no atendimento.
   A cadência do WhatsApp não inclui vídeos; os cinco vídeos oficiais com som saem somente
