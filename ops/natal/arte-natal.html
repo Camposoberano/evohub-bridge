@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1080px; overflow: hidden; }
+  body { font-family: "Segoe UI", Arial, sans-serif; background: #0b2e1c; color: #fff; position: relative; }
+
+  header { position: absolute; inset: 0 0 auto 0; height: 372px; text-align: center;
+    background: radial-gradient(120% 130% at 50% 0%, #c1121f 0%, #8c0d18 55%, #5c0710 100%); }
+  .luzes { position: absolute; top: 0; left: 0; width: 100%; height: 60px; }
+  .marca { margin-top: 56px; font-size: 30px; font-weight: 700; letter-spacing: 7px; color: #ffe9a8; text-transform: uppercase; }
+  h1 { font-family: "Segoe UI Black", "Arial Black", sans-serif; font-weight: 900; font-size: 112px; line-height: 1.02;
+    margin-top: 6px; text-transform: uppercase; text-shadow: 0 6px 0 rgba(0,0,0,.28); white-space: nowrap; }
+  .selo { display: inline-block; margin-top: 18px; padding: 12px 40px 16px; border-radius: 60px;
+    background: linear-gradient(180deg, #ffe58a, #f2b705); color: #4a0a0f;
+    font-family: "Segoe UI Black", "Arial Black", sans-serif; font-size: 46px; text-transform: uppercase;
+    box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+
+  .foto { position: absolute; top: 372px; left: 0; width: 1080px; height: 520px; overflow: hidden;
+    border-top: 8px solid #f2b705; border-bottom: 8px solid #f2b705; }
+  .foto img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%;
+    filter: contrast(1.07) saturate(1.1) brightness(1.02); display: block; }
+  .faixa { position: absolute; left: 0; bottom: 0; right: 0; padding: 70px 40px 20px;
+    background: linear-gradient(transparent, rgba(5,25,14,.94)); text-align: center;
+    font-size: 40px; font-weight: 700; text-shadow: 0 3px 8px rgba(0,0,0,.8); }
+  .faixa b { color: #ffe58a; }
+
+  footer { position: absolute; inset: 892px 0 0 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 12px; background: linear-gradient(180deg, #0f4a2b, #082616); }
+  .beneficios { display: flex; gap: 22px; font-size: 31px; font-weight: 700; }
+  .beneficios span { border: 3px solid #ffe58a; border-radius: 14px; padding: 6px 22px 8px; }
+  .cta { font-family: "Segoe UI Black", "Arial Black", sans-serif; font-size: 44px; color: #ffe58a; text-transform: uppercase; }
+</style>
+<body>
+  <header>
+    <svg class="luzes" viewBox="0 0 1080 60" aria-hidden="true">
+      <path d="M-10 6 Q 80 44 170 10 T 350 10 T 530 10 T 710 10 T 890 10 T 1090 8" fill="none" stroke="#1d5c37" stroke-width="4"/>
+      <g stroke="#fff" stroke-opacity=".35" stroke-width="2">
+        <circle cx="45" cy="30" r="10" fill="#ffd54a"/><circle cx="130" cy="32" r="10" fill="#37c46b"/>
+        <circle cx="225" cy="28" r="10" fill="#fff4cf"/><circle cx="310" cy="32" r="10" fill="#ffd54a"/>
+        <circle cx="405" cy="30" r="10" fill="#37c46b"/><circle cx="490" cy="32" r="10" fill="#fff4cf"/>
+        <circle cx="585" cy="28" r="10" fill="#ffd54a"/><circle cx="670" cy="32" r="10" fill="#37c46b"/>
+        <circle cx="765" cy="30" r="10" fill="#fff4cf"/><circle cx="850" cy="32" r="10" fill="#ffd54a"/>
+        <circle cx="945" cy="28" r="10" fill="#37c46b"/><circle cx="1030" cy="30" r="10" fill="#fff4cf"/>
+      </g>
+    </svg>
+    <div class="marca">★ Mega Sorgo Santa Elisa ★</div>
+    <h1>Oferta de Natal</h1>
+    <div class="selo">A melhor do ano</div>
+  </header>
+  <div class="foto">
+    <img src="foto.jpg" alt="Colheita de Mega Sorgo para silagem">
+    <div class="faixa">Plante agora e prepare o <b>cocho cheio</b> de 2027</div>
+  </div>
+  <footer>
+    <div class="beneficios"><span>🚚 Frete grátis</span><span>🌱 Para silagem</span></div>
+    <div class="cta">👇 Toque em “Ver preço”</div>
+  </footer>
+</body>
+</html>

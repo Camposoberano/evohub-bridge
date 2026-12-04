@@ -57,6 +57,16 @@
 
 ## Decisões travadas (correções que NÃO se repetem)
 
+- **Campanha de Natal 5895: botão de preço e de vídeo entregam o conteúdo das automações já salvas
+  (04/12/2026).** Dono não quer mandar preço à mão nem texto novo: "Ver preço" = 4 artes
+  `mega-sorgo/preco_*` com as legendas do n8n "Soberano 5895 — Preço" + lista de pacotes; "Ver vídeo"
+  = os 5 vídeos e legendas do n8n "Soberano 5895 — Vídeo". Conteúdo copiado no fluxo
+  (`ops/dezembro-5895-campanha.json`); os workflows antigos continuam desligados. Abertura tem uma só
+  saída ("Não quero receber"), sem "Deixar para depois".
+- **ID de botão de campanha precisa estar na lista de prefixos de `normalizeHybridMenuClick`
+  (`shared/hybrid-menu.ts`).** Fora dela o ID é lido como texto: `dez_2026_preco` virava `menu_preco`
+  e o fluxo caía no consultor (ensaio de 04/12). Botão novo de campanha = prefixo na lista + teste.
+
 - **O número de teste do dono é sempre o mesmo (final 3320); NUNCA pedir outro (03/12/2026).** Ele
   também é linha da casa (canal inativo), e número da casa não aciona automação. Quem se adapta é o
   código: o webhook uazapi só processa a resposta dele enquanto estiver parado na campanha

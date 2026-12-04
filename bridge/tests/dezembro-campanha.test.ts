@@ -1,3 +1,4 @@
+import { normalizeHybridMenuClick } from "../shared/hybrid-menu.ts";
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import campanha from "../../ops/dezembro-5895-campanha.json" with { type: "json" };
 import { type Flow, resolveNext, stepById, validateFlow } from "../shared/flow.ts";
@@ -7,7 +8,10 @@ import { ROTATION_CAMPAIGNS } from "../shared/campaign-rotation.ts";
 import { DECLINE_BUTTON_TEXTS } from "../shared/decline-guard.ts";
 
 const flow = campanha.flow as unknown as Flow;
-const botoes = flow.steps.flatMap((s) => s.buttons ?? []);
+const botoes = flow.steps.flatMap((s) => [
+  ...(s.buttons ?? []),
+  ...(s.sections ?? []).flatMap((sec) => sec.rows),
+]);
 
 Deno.test("fluxo de dezembro é válido e está na rotação", () => {
   assertEquals(validateFlow(flow), []);
@@ -30,6 +34,18 @@ Deno.test("sair é recusa; adiar não marca o lead como perdido", () => {
   }
 });
 
+Deno.test("abertura e reforço: preço primeiro, vídeo e uma única saída", () => {
+  for (const id of ["dez_oferta", "dez_reforco"]) {
+    assertEquals(stepById(flow, id)!.buttons!.map((b) => b.title), [
+      "Ver preço",
+      "Ver vídeo",
+      "Não quero receber",
+    ]);
+  }
+  assertEquals(resolveNext(stepById(flow, "dez_oferta")!, "dez_2026_preco"), "dez_preco");
+  assert(botoes.every((b) => b.title.length <= 20));
+});
+
 Deno.test("texto digitado chama o consultor e há um único reforço", () => {
   for (const id of ["dez_oferta", "dez_reforco"]) {
     assertEquals(resolveNext(stepById(flow, id)!, null), "dez_humano");
@@ -38,9 +54,28 @@ Deno.test("texto digitado chama o consultor e há um único reforço", () => {
   assertEquals(campanha.pace.capMaximo + campanha.followup.dailyCap, 88);
 });
 
-Deno.test("preço da campanha é a tabela atual do atendimento", async () => {
+Deno.test("preço e vídeo repetem as automações do 5895, em sequência", async () => {
   const fonte = await Deno.readTextFile(new URL("../handlers/hub-webhook.ts", import.meta.url));
-  for (const linha of stepById(flow, "dez_preco")!.text!.split("\n").filter(Boolean)) {
-    assert(fonte.includes(linha), linha);
+  const cadeia = (inicio: string) => {
+    const ids = [inicio];
+    for (let s = stepById(flow, inicio)!; s.kind === "media"; s = stepById(flow, s.next!)!) {
+      ids.push(s.next!);
+    }
+    return ids.map((id) => stepById(flow, id)!);
+  };
+  const preco = cadeia("dez_preco");
+  assertEquals(preco.map((s) => s.kind), ["media", "media", "media", "media", "list"]);
+  for (const card of preco.slice(0, 4)) {
+    const valor = card.text!.match(/R\$ [\d.]+,\d{2}/)![0];
+    assert(fonte.includes(valor), valor);
   }
+  assert(preco[4].pedirHumano);
+  const video = cadeia("dez_video");
+  assertEquals(video.filter((s) => s.media?.type === "video").length, 5);
+  assertEquals(video.at(-1)!.id, "dez_pos_video");
+});
+
+// Ensaio de 04/12: "dez_2026_preco" virava "menu_preco" e o fluxo caía no consultor.
+Deno.test("uazapi não troca o ID dos botões da campanha pelo do menu antigo", () => {
+  for (const b of botoes) assertEquals(normalizeHybridMenuClick(b.id), b.id);
 });
