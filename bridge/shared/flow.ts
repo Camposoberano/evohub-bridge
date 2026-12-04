@@ -277,6 +277,21 @@ export function matchOption(step: FlowStep, reply: string | null | undefined): s
 }
 
 /**
+ * A Uazapi pode entregar o toque só com o título do botão, sem id (ou o título já traduzido para
+ * um id de menu). Em passo de botões/lista, o texto exato do título vale como escolha.
+ */
+export function respostaPorTitulo(
+  step: FlowStep | null | undefined,
+  reply: string | null,
+  text?: string | null,
+): string | null {
+  if (!step || (step.kind !== "buttons" && step.kind !== "list")) return reply;
+  if (matchOption(step, reply) || !text) return reply;
+  const alvo = normReply(text);
+  return opcoesOrdenadas(step).find((o) => normReply(o.title) === alvo)?.id ?? reply;
+}
+
+/**
  * Para onde ir depois de `step`, dada a resposta do lead.
  *
  * `replyId` é o id do botão ou da linha clicada. Texto livre chega como `null` e vai por

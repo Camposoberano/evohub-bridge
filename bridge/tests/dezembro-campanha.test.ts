@@ -1,7 +1,7 @@
 import { normalizeHybridMenuClick } from "../shared/hybrid-menu.ts";
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import campanha from "../../ops/dezembro-5895-campanha.json" with { type: "json" };
-import { type Flow, resolveNext, stepById, validateFlow } from "../shared/flow.ts";
+import { type Flow, resolveNext, respostaPorTitulo, stepById, validateFlow } from "../shared/flow.ts";
 import { BOTAO_CAMPANHA_DEZEMBRO } from "../shared/flow-followup.ts";
 import { isNegativeIntent } from "../shared/negative-intent.ts";
 import { ROTATION_CAMPAIGNS } from "../shared/campaign-rotation.ts";
@@ -78,4 +78,17 @@ Deno.test("preço e vídeo repetem as automações do 5895, em sequência", asyn
 // Ensaio de 04/12: "dez_2026_preco" virava "menu_preco" e o fluxo caía no consultor.
 Deno.test("uazapi não troca o ID dos botões da campanha pelo do menu antigo", () => {
   for (const b of botoes) assertEquals(normalizeHybridMenuClick(b.id), b.id);
+});
+
+Deno.test("toque que chega só com o título do botão segue o ramo certo", () => {
+  const abertura = stepById(flow, "dez_oferta")!;
+  for (const [reply, texto, destino] of [
+    [null, "Ver preço", "dez_preco"],
+    ["menu_preco", "Ver preço", "dez_preco"],
+    [null, "Ver vídeo", "dez_video"],
+    [null, "Não quero receber", "dez_fim"],
+    [null, "quanto custa o frete?", "dez_humano"],
+  ] as const) {
+    assertEquals(resolveNext(abertura, respostaPorTitulo(abertura, reply, texto)), destino);
+  }
 });
