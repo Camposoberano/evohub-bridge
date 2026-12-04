@@ -24,7 +24,7 @@ import {
   runFlow,
   type RunResult,
 } from "./flow-runner.ts";
-import { type Flow, type FlowStep, matchOption, opcoesOrdenadas, proximoDe, stepById, varsDeInput } from "./flow.ts";
+import { type Flow, type FlowStep, matchOption, opcoesOrdenadas, proximoDe, respostaPorTitulo, stepById, varsDeInput } from "./flow.ts";
 import { optionalEnv } from "./env.ts";
 import { classificarComJev } from "./jev.ts";
 import { chamarApiExterna } from "./flow-api.ts";
@@ -945,6 +945,7 @@ export async function continueFlowOnReply(
       replyParaAvancar = (choice && confidence >= min) ? choice : "fallback";
       console.log("flow-ai:", from.slice(-4), `"${String(replyId ?? "").slice(0, 40)}" -> ${choice ?? "—"}(${confidence.toFixed(2)}) => ${replyParaAvancar}`);
     }
+    replyParaAvancar = respostaPorTitulo(passoStep, replyParaAvancar, text);
     // Nó de botões/lista: o lead DIGITOU em vez de clicar. resolveNext já casa por id/título/número;
     // se NÃO casou e FLOW_FREETEXT_JEV_ENABLED=true, o Jev classifica o texto na opção mais provável.
     if (

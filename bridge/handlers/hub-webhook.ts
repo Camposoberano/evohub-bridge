@@ -463,7 +463,8 @@ async function handleWhatsApp(db: Db, p: Json) {
               channel as Json,
               from,
               menuClick?.id ?? null,
-              content,
+              // Toque que a Meta entrega como `button` traz só o texto do botão.
+              ((m.button as Json | undefined)?.text as string | undefined) ?? content,
             )
           ) continue;
         } catch (e) {
