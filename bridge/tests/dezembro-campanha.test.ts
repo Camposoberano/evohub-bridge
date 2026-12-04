@@ -2,7 +2,7 @@ import { normalizeHybridMenuClick } from "../shared/hybrid-menu.ts";
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import campanha from "../../ops/dezembro-5895-campanha.json" with { type: "json" };
 import { type Flow, resolveNext, respostaPorTitulo, stepById, validateFlow } from "../shared/flow.ts";
-import { BOTAO_CAMPANHA_DEZEMBRO } from "../shared/flow-followup.ts";
+import { BOTAO_CAMPANHA_DEZEMBRO, ehBotaoDeDezembro } from "../shared/flow-followup.ts";
 import { isNegativeIntent } from "../shared/negative-intent.ts";
 import { ROTATION_CAMPAIGNS } from "../shared/campaign-rotation.ts";
 import { DECLINE_BUTTON_TEXTS } from "../shared/decline-guard.ts";
@@ -91,4 +91,12 @@ Deno.test("toque que chega só com o título do botão segue o ramo certo", () =
   ] as const) {
     assertEquals(resolveNext(abertura, respostaPorTitulo(abertura, reply, texto)), destino);
   }
+});
+
+Deno.test("título que parece menu antigo é reconhecido como botão da campanha", () => {
+  const abertura = stepById(flow, "dez_oferta")!;
+  assert(ehBotaoDeDezembro(abertura, "menu_preco", "Ver preço"));
+  assert(ehBotaoDeDezembro(stepById(flow, "dez_pos_video")!, "menu_humano", "Tirar dúvida"));
+  assert(!ehBotaoDeDezembro(abertura, "menu_humano", "quero falar com atendente"));
+  assert(!ehBotaoDeDezembro(null, "menu_preco", "Ver preço"));
 });

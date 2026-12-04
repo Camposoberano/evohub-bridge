@@ -12,7 +12,7 @@ import { claimDelivery, type DbClient } from "./supabase.ts";
 import { readCampaigns } from "./campaigns.ts";
 import { escolherListener } from "./keyword-listeners.ts";
 import { dentroDaJanela, inicioDoDiaBrt, PACE_PADRAO } from "./campaign-pace.ts";
-import { alvosDeEspera, esperaVelhaDemais, reforcoLiberado } from "./flow-followup.ts";
+import { alvosDeEspera, ehBotaoDeDezembro, esperaVelhaDemais, reforcoLiberado } from "./flow-followup.ts";
 import { validarContatoAntesDaCampanha } from "./campaign-preflight.ts";
 import { EMBRAPA_5895_CAMPAIGN_ID, resolveEmbrapaOfferReply, shouldDeferEmbrapaPdf } from "./embrapa-offer-reply.ts";
 import { getHybridRoute } from "./hybrid.ts";
@@ -803,6 +803,20 @@ export async function pumpFlowWaits(
     }
   }
   return resultado;
+}
+
+/** O contato está parado numa pergunta da campanha de dezembro e tocou num botão dela? */
+export async function toqueEsperadoPelaCampanhaDezembro(
+  db: DbClient,
+  channelId: string,
+  from: string,
+  replyId: string | null,
+  text?: string | null,
+): Promise<boolean> {
+  const estado = await findWaitingFlow(db, from, channelId);
+  if (!estado?.step_id) return false;
+  const camp = (await readCampaigns()).campaigns.find((c) => c.id === estado.campaign_id);
+  return ehBotaoDeDezembro(camp?.flow ? stepById(camp.flow, estado.step_id) : null, replyId, text);
 }
 
 /**

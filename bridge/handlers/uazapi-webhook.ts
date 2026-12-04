@@ -15,7 +15,7 @@ import { isNegativeIntent } from "../shared/negative-intent.ts";
 import { marketingConsentChoice, recordMarketingConsent } from "../shared/marketing-consent.ts";
 import { stopContactAutomation } from "../shared/stop-contact.ts";
 import { ensureNoPurchaseLabels } from "../shared/commercial-outcome-labels.ts";
-import { continueFlowOnReply } from "../shared/flow-inbound.ts";
+import { continueFlowOnReply, toqueEsperadoPelaCampanhaDezembro } from "../shared/flow-inbound.ts";
 import { esperaDeEnsaio } from "../shared/flow-followup.ts";
 import { findWaitingFlow } from "../shared/flow-state.ts";
 import { BOTAO_CAMPANHA_DEZEMBRO } from "../shared/flow-followup.ts";
@@ -278,7 +278,16 @@ async function handleInbound(db: ReturnType<typeof admin>, p: Json, rawEventId =
     // pode sofrer latência e não deve segurar uma ação de compra/novo tamanho.
     if (msg.direction === "incoming" && msg.menuClickId) {
       try {
-        const clickClaimed = await claimDelivery(
+        // A Uazapi manda o título no lugar do id, e "Ver preço" vira clique do menu antigo.
+        // Botão de campanha que o fluxo está esperando é respondido só pelo fluxo.
+        const doFluxo = await toqueEsperadoPelaCampanhaDezembro(
+          db,
+          String(channel.id),
+          msg.from,
+          msg.menuClickId,
+          msg.content,
+        );
+        const clickClaimed = !doFluxo && await claimDelivery(
           db,
           `uazapi-click-${channel.id}-${msg.metaMessageId ?? msg.menuClickId}`,
           "uazapi-click",
