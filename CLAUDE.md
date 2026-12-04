@@ -57,6 +57,9 @@
 
 ## Decisões travadas (correções que NÃO se repetem)
 
+- **Oferta Black Friday por pedido de preço RETIRADA em 04/12/2026 (promoção vencida; dono mandou
+  retirar).** Lead que veio da Black Friday agora recebe o mesmo preço dos demais. A regra antiga
+  "Oferta BLACK FRIDAY só pra lead que veio da BF", mais abaixo, fica só como histórico: não religar.
 - **Clique em botão pela Uazapi pode chegar sem id: o título vem no lugar (04/12/2026).** Payload
   real: `buttonOrListid` vazio, `content.selectedID` e `vote` = título; a Meta entrega o mesmo toque
   como `type: "button"`. Fluxo casa pelo título exato (`respostaPorTitulo`) e, se o lead espera num

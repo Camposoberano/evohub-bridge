@@ -34,6 +34,9 @@ dúvida" depois do PR 60 (dono disse que deu certo, o banco não mostrou toque a
    repositório é público, não dar push sem decisão do dono.
 8. claude-mem sem salvar desde 21/10 (observador deslogado): rodar `/login`.
 
+**04/12 ~12h:** oferta Black Friday por pedido de preço retirada do código e publicada, a pedido do
+dono (item 6 acima, parte Black Friday, resolvido).
+
 **Como parar a campanha:** só a pedido do dono; pausar os itens `pending` da `campaign_queue`
 dessa campanha (e `followup.ativo=false` para o reforço).
 
