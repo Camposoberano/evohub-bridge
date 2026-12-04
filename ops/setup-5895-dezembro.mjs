@@ -5,7 +5,6 @@ import { readFile } from "node:fs/promises";
 import { loadEnv } from "./prepare-isca-campaign.mjs";
 
 const CHANNEL = "cf316d59-f6da-4683-adcc-29095a805dde";
-const FOTO = { funnel: "mega-sorgo-7d-v1", slot: "p16b1_foto12_20261109" };
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const apply = process.argv.includes("--apply");
 const audiencePath = arg("audience");
@@ -62,16 +61,15 @@ for (const row of rows.sort((a, b) =>
   }
 }
 
-const photo = await (await request(
-  `/rest/v1/funnel_media?select=url&funnel=eq.${FOTO.funnel}&slot=eq.${FOTO.slot}&active=is.true&limit=1`,
-  { headers: publico },
-)).json();
-if (!photo[0]?.url) throw new Error("Foto da oferta não encontrada em funnel_media");
-const head = await fetch(photo[0].url, { method: "HEAD", signal: AbortSignal.timeout(20000) });
-if (!head.ok || !String(head.headers.get("content-type")).startsWith("image/")) {
-  throw new Error("Foto da oferta inacessível");
+for (const step of campaign.flow.steps) {
+  const url = step.imageUrl ?? step.media?.url;
+  if (!url) continue;
+  const tipo = step.imageUrl ? "image/" : "video/";
+  const head = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(20000) });
+  if (!head.ok || !String(head.headers.get("content-type")).startsWith(tipo)) {
+    throw new Error(`Mídia inacessível no passo ${step.id}`);
+  }
 }
-campaign.flow.steps.find((s) => s.id === campaign.flow.startId).imageUrl = photo[0].url;
 Object.assign(campaign, { createdAt: new Date().toISOString(), paceStartAt: START });
 
 const configPath = "/storage/v1/object/soberano-config/campaigns.json";

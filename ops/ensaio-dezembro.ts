@@ -72,11 +72,6 @@ if (tem("desbloquear")) {
 const base = JSON.parse(
   await Deno.readTextFile(new URL("./dezembro-5895-campanha.json", import.meta.url)),
 );
-const foto = ok(
-  await db.from("funnel_media").select("url").eq("funnel", "mega-sorgo-7d-v1")
-    .eq("slot", "p16b1_foto12_20261109").eq("active", true).limit(1).single(),
-  "foto",
-) as { url: string };
 const campanha = {
   ...base,
   id: ID,
@@ -87,7 +82,6 @@ const campanha = {
 };
 for (const step of campanha.flow.steps) {
   if (step.id === campanha.flow.startId) {
-    step.imageUrl = foto.url;
     step.timeoutMin = 5;
   }
   if (step.handoffContexto) step.handoffContexto = { ...step.handoffContexto, campanha: ID };
