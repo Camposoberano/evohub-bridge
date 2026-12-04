@@ -3,7 +3,7 @@
 // O reforço é disparo ativo, então segue as mesmas travas da abertura: janela, prazo e teto.
 // Nada de banco ou rede aqui; quem consulta e envia é `pumpFlowTimeouts`.
 import { dentroDaJanela, PACE_PADRAO, type PaceConfig } from "./campaign-pace.ts";
-import type { Flow, FlowStep } from "./flow.ts";
+import { type Flow, type FlowStep, matchOption, respostaPorTitulo } from "./flow.ts";
 
 /** Atraso máximo depois do vencimento. Passou disso, o reforço não sai mais. */
 export const ATRASO_MAXIMO_MIN = 48 * 60;
@@ -75,4 +75,15 @@ export function esperaDeEnsaio(
   estado: { campaign_id?: string | null; step_id?: string | null } | null,
 ): boolean {
   return estado?.campaign_id === CAMPANHA_ENSAIO_ID && Boolean(estado.step_id);
+}
+
+/** O toque (id ou só o título) é um botão da campanha de dezembro no passo em que o lead espera? */
+export function ehBotaoDeDezembro(
+  step: FlowStep | null | undefined,
+  reply: string | null,
+  text?: string | null,
+): boolean {
+  if (!step) return false;
+  const opcao = matchOption(step, respostaPorTitulo(step, reply, text));
+  return opcao?.startsWith(BOTAO_CAMPANHA_DEZEMBRO) ?? false;
 }
