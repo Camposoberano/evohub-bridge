@@ -2,18 +2,23 @@
 
 Este é o ponto de entrada para entender o sistema e planejar mudanças. O recorte desta organização é a branch `main` no commit `08c6e5c` (22/10/2026, horário de Fortaleza). O código e os arquivos históricos foram preservados; este guia não declara que uma proposta antiga esteja ativa em produção.
 
-> **Atualização 25/11/2026:** as regras vivas (deploy, segurança, decisões travadas) estão no
-> [`CLAUDE.md`](../CLAUDE.md) e no [`AGENTS.md`](../AGENTS.md); o estado de produção mais recente
-> está no topo do [`HANDOFF.md`](../HANDOFF.md). Este guia e os documentos abaixo descrevem a
-> arquitetura até 22/10 e não cobrem o funil de 7 dias nem a Black Friday. Registros antigos
-> foram movidos para [`historico/`](historico/). Atenção: o `.gitignore` só versiona doc novo em
-> `docs/` se ele ganhar uma linha `!docs/<arquivo>`.
+> **Atualização 05/12/2026:** comece por estas duas páginas:
+> - [**Linha do tempo**](linha-do-tempo.md): tudo o que foi feito, de julho a 05/12/2026, com PRs e commits.
+> - [**Pendências**](pendencias.md): o que falta fazer, separado em "depende do dono", operação,
+>   código e segurança.
+>
+> As regras vivas (deploy, segurança, decisões travadas) estão no [`CLAUDE.md`](../CLAUDE.md) e no
+> [`AGENTS.md`](../AGENTS.md); o estado de produção do dia está no topo do [`HANDOFF.md`](../HANDOFF.md).
+> Os demais documentos abaixo descrevem a arquitetura até 22/10 e não cobrem o funil de 7 dias, a
+> Black Friday nem a campanha de Natal. Registros antigos ficam em [`historico/`](historico/).
+> Atenção: o `.gitignore` só versiona doc novo em `docs/` se ele ganhar uma linha `!docs/<arquivo>`.
 
 ## Ordem de leitura
 
 1. [Arquitetura e fluxos](arquitetura-e-fluxos.md): componentes, entrada e saída de mensagens, campanhas, recuperação e monitoramento.
 2. [Funções e comandos](funcoes-e-comandos.md): mapa de rotas, módulos, ciclos automáticos e comandos seguros de inspeção.
-3. [Linha do tempo](linha-do-tempo.md): decisões e mudanças com datas, commits e documentos de origem.
+3. [Linha do tempo](linha-do-tempo.md): decisões e mudanças com datas, commits e documentos de origem, até 05/12/2026.
+   [Pendências](pendencias.md): lista única do que falta fazer.
 4. [Auditoria e plano de organização](auditoria-organizacao-2026-10-22.md): divergências encontradas, riscos e sequência recomendada para reorganizar o código.
 5. [Catálogo completo](catalogo-documentos.md): os 54 documentos publicados antes desta organização, sem mover ou apagar nenhum.
 6. [Catálogo do código](catalogo-codigo.md): handlers, módulos compartilhados e seus exports, páginas, migrations e utilitários.

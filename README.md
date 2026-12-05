@@ -10,7 +10,9 @@ Ponte entre o **EVO Hub** (proxy da Meta: WhatsApp oficial, Facebook, Instagram)
 | Regras que não podem ser quebradas, deploy, Coolify, segurança | [`CLAUDE.md`](CLAUDE.md) |
 | Regras de produto/funil decididas pelo dono | [`AGENTS.md`](AGENTS.md) |
 | O que está em produção agora e o que ficou pendente | topo do [`HANDOFF.md`](HANDOFF.md) |
-| Arquitetura, rotas, ciclos automáticos, linha do tempo | [`docs/README.md`](docs/README.md) |
+| Tudo o que já foi feito, por data | [`docs/linha-do-tempo.md`](docs/linha-do-tempo.md) |
+| O que falta fazer | [`docs/pendencias.md`](docs/pendencias.md) |
+| Arquitetura, rotas, ciclos automáticos | [`docs/README.md`](docs/README.md) |
 | Registros antigos (julho a setembro) | [`docs/historico/`](docs/historico/) |
 
 Quando dois documentos discordarem, vale nesta ordem: código no `main` → `CLAUDE.md`/`AGENTS.md`
@@ -22,7 +24,8 @@ Quando dois documentos discordarem, vale nesta ordem: código no `main` → `CLA
   partir do `main`.
 - O push no `main` não faz deploy sozinho. O deploy é pedido no Coolify (detalhes no `CLAUDE.md`).
 - **Não reiniciar nem deployar o bridge entre 8h e 20h (horário de Brasília)** com campanha
-  disparando: o envio em andamento fica "incerto" e a campanha da instância se auto-pausa.
+  disparando: o envio em andamento fica "incerto", aquele contato é fechado sem reenvio e o restart
+  pode repetir histórico.
 
 ## Estrutura
 
