@@ -1,5 +1,50 @@
 # HANDOFF — Soberano (EVO Hub + Chatwoot + Bridge + Dashboard)
 
+## ESTADO ATUAL — 2026-12-05 00h50, áudio, preço e análise de vendas
+
+**Build:** SERVIDOR publicado no `main` `4be027e` (PR 63) às 00h42 de 05/12, com o disparador n8n
+`pQFCtRhzQTKqXTjS` pausado e reativado. `/version` respondeu depois do reinício.
+
+**Campanha de Natal 5895:** 1.256 `pending`, 0 enviados às 00h46. 1º envio 05/12 a partir das 07h.
+Um contato saiu da fila por "não compra".
+
+**Feito (04–05/12):**
+- PR 63: áudio que não vira texto gera nota privada, etiqueta `audio-nao-entendido`, atribuição e
+  adia o 7d em 3h; "como faço pra comprar/adquirir" conta como pedido de preço. 577 testes passam,
+  3 falham (as mesmas de antes); `deno check bridge/server.ts` ok.
+- Fluxo das campanhas `black-friday-mega-sorgo-5895-2026-11-12` e `mega-sorgo-5895-120d-2026-11-24`
+  arquivado na configuração (`flow` → `flowArquivado`): o texto vencido de Black Friday saiu 5x em
+  04/12 para quem respondia. Cópia em `ops/backups/campaigns-antes-bf-*.private.json` (fora do git,
+  no worktree `supabase-problem-94243a`).
+- 2 peças presas do 7d canceladas na conversa 5296; a sequência dela segue `running` (dono pediu).
+
+**Análise das conversas de 48h (até 04/12 ~20h):** 70 conversas; áudios de clientes transcritos
+localmente (faster-whisper). Mensagem não está se perdendo em massa; a venda se perde no
+atendimento: compradores prontos sem fechamento, respostas sem pergunta ("ok", "entendi"), rastreio
+e nota fiscal cobrados, reclamação de germinação (conversas 5392/5393 e 1123), lead calado recebe
+~20 mensagens, preço despejado em 4 blocos. Pedido de preço por escrito/botão em 5 dias: 41, 34 com
+preço em até 10 min. Por áudio o preço não saía (sem transcrição).
+
+**NÃO verificado:** aviso de áudio e "como faço pra comprar" ao vivo; registros do SERVIDOR depois
+do PR 63; resposta real de contato das campanhas arquivadas; "Não quero receber", reforço de 72h e
+resposta única em "Tirar dúvida".
+
+**Pendente, por ordem:**
+1. **Dono:** pôr crédito no Gemini (erro 402) e na OpenAI (429). Sem isso todo áudio vira aviso.
+2. Atender: conversas 5390 (pedido pelo catálogo sem resposta humana), 5374 (pagou, pede rastreio,
+   falou em cancelar; funil seguia mandando), 2059 (quer 4 kg, deu dados), 5370, 5402, 5392, 5412,
+   5075. Estado de 04/12 à noite; conferir antes.
+3. 05/12: 1º dia do Natal (≤44, 07–20h, falhas, toques, pedidos de consultor, avisos de áudio).
+4. Propostas não aprovadas: parar funil de quem pagou/reclamou/recusou; preço em uma mensagem com
+   pergunta; lista de retorno com data para "agora não"; alerta no WhatsApp do dono quando a
+   transcrição cair; alerta de lead quente.
+5. Não usar mais a mensagem pronta "Safrinha válida até 30/11" (saiu à mão em 04/12).
+6. Áudio de cliente aparece em dobro (uazapi + eco oficial).
+7. Nossos áudios das 48h: transcrição local parou em 128 de 281 (arquivos só na pasta temporária da
+   sessão; são cópia de áudio de cliente/atendente, apagar quando não precisar).
+8. Seguem de antes: eco `[unsupported]`, peças 7d vencidas (550 no alerta), token social 401,
+   sequências 7d antigas `running`, alerta de 11 leads de anúncio sem 1ª peça, claude-mem (`/login`).
+
 ## ESTADO ATUAL — 2026-12-04, campanha de Natal no 5895 ativada
 
 **Build:** SERVIDOR publicado no `main` `875f89c` (PR 60), ~11h10 BRT de 04/12, de dia por escolha

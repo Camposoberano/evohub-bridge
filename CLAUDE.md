@@ -57,6 +57,16 @@
 
 ## Decisões travadas (correções que NÃO se repetem)
 
+- **"Pediu preço e não recebeu": olhar primeiro a transcrição de áudio (05/12/2026).** Gemini (402) e
+  OpenAI (429) sem crédito deixaram 100% das tentativas visíveis no log falhando, em silêncio, e o
+  funil seguiu disparando. Desde o PR 63 o áudio não entendido avisa o atendente
+  (`audio-nao-entendido`) e adia o 7d em 3h; **não remover esse aviso**. Entrega e leitura se
+  conferem na uazapi (`/message/find`); o `status` de `messages` fica parado em `sent`.
+- **Promoção vencida se retira em TRÊS lugares (05/12/2026):** código, fluxo das campanhas na
+  configuração (bucket) e mensagens prontas do atendente. Tirar só do código (PR 62) deixou o texto
+  de Black Friday saindo pelo `fallbackNext` de duas campanhas. Conferir nas mensagens enviadas
+  antes de dizer que saiu. As duas ficaram com `flowArquivado`; não restaurar.
+
 - **Oferta Black Friday por pedido de preço RETIRADA em 04/12/2026 (promoção vencida; dono mandou
   retirar).** Lead que veio da Black Friday agora recebe o mesmo preço dos demais. A regra antiga
   "Oferta BLACK FRIDAY só pra lead que veio da BF", mais abaixo, fica só como histórico: não religar.
