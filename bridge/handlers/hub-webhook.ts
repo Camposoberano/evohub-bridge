@@ -66,6 +66,11 @@ import {
   transcribeAudio,
 } from "../shared/intent.ts";
 import {
+  chaveAvisoAudio,
+  ETIQUETA_AUDIO_NAO_ENTENDIDO,
+  notaAudioNaoEntendido,
+} from "../shared/audio-sem-transcricao.ts";
+import {
   getDirectUazapiRoute,
   getHybridRoute,
   hybridSendList,
@@ -612,7 +617,7 @@ async function handleWhatsApp(db: Db, p: Json) {
         // Intenção de PREÇO — três portas, mesma resposta do botão 💰 Preço:
         //   botão   -> menu_preco (tratado acima)
         //   texto   -> "preço/valor/quanto custa/orçamento..." (tolerante a acento/maiúscula)
-        //   áudio   -> transcrito via Whisper (só se OPENAI_API_KEY existir; sem chave, ignora)
+        //   áudio   -> transcrito; se falhar, avisa o atendente e adia o funil
         // Auto-responde 1x/dia por contato (claim) — repetiu no mesmo dia, humano assume.
         if (!menuClick) {
           try {
@@ -729,6 +734,20 @@ async function handleWhatsApp(db: Db, p: Json) {
               );
             } catch (e) {
               console.error("autoEnrollFunil erro:", e);
+            }
+            // Depois da matrícula, para o adiamento alcançar a peça recém-agendada.
+            if (type === "audio" && !transcricao) {
+              try {
+                await avisarAudioNaoEntendido(
+                  db,
+                  channel as Json,
+                  from,
+                  acct,
+                  String(m.id ?? m.message_id ?? "") || null,
+                );
+              } catch (e) {
+                console.error("audio-sem-texto erro:", e);
+              }
             }
             if (adEnrollment?.deferIntent) {
               console.log(
@@ -3847,14 +3866,68 @@ async function enviarPreco6836(
   return true;
 }
 
+/** Áudio que não virou texto: avisa o atendente e segura o funil, uma vez por janela. */
+export async function avisarAudioNaoEntendido(
+  db: Db,
+  channel: Json,
+  from: string,
+  acct?: CwAcct,
+  messageId?: string | null,
+): Promise<void> {
+  const { data: contact } = await db.from("contacts").select("id")
+    .eq("channel_id", channel.id).eq("external_contact_id", from).maybeSingle();
+  if (!contact) return;
+  const { data: conv } = await db.from("conversations")
+    .select("id,chatwoot_conversation_id").eq("contact_id", contact.id)
+    .neq("status", "resolved").order("opened_at", { ascending: false })
+    .limit(1).maybeSingle();
+  const cwId = conv?.chatwoot_conversation_id as number | null | undefined;
+  if (!conv || !cwId) return;
+  const chave = chaveAvisoAudio(String(conv.id), Date.now(), RESPIRO_7D_HORAS);
+  if (!await claimDelivery(db, chave, "audio-sem-texto")) return;
+
+  const adiado = await darRespiro7d(db, cwId, RESPIRO_7D_HORAS);
+  try {
+    const atuais = await getConversationLabels(cwId, acct);
+    if (!atuais.includes(ETIQUETA_AUDIO_NAO_ENTENDIDO)) {
+      await setConversationLabels(
+        cwId,
+        [...atuais, ETIQUETA_AUDIO_NAO_ENTENDIDO],
+        acct,
+      );
+    }
+    await createConversationMessage(cwId, {
+      content: notaAudioNaoEntendido(adiado, RESPIRO_7D_HORAS),
+      messageType: "outgoing",
+      private: true,
+    }, acct);
+    const assignee = Number(optionalEnv("CHATWOOT_ASSIGNEE_ID") ?? "0");
+    if (assignee > 0) await assignConversation(cwId, assignee, acct);
+  } catch (e) {
+    console.warn("audio-sem-texto: aviso falhou:", String(e).slice(0, 120));
+  }
+  const { error } = await db.from("events").insert({
+    source: "funil",
+    event_type: "audio_sem_transcricao",
+    channel_id: channel.id,
+    payload: {
+      conversation_id: conv.id,
+      chatwoot_conversation_id: cwId,
+      funil_adiado: adiado,
+      message_id: messageId ?? null,
+    },
+  });
+  if (error) console.warn("audio-sem-texto: evento falhou:", error.message);
+}
+
 // Dá respiro à próxima peça e preserva a ordem das seguintes.
-async function darRespiro7d(db: Db, cwConvId: number, horas: number): Promise<void> {
+async function darRespiro7d(db: Db, cwConvId: number, horas: number): Promise<boolean> {
   try {
     const { data: pending, error: readError } = await db.from("scheduled_messages")
       .select("id,step,send_at").eq("chatwoot_conversation_id", cwConvId)
       .eq("funnel", MEGA_SORGO_7D_VERSION).eq("status", "pending")
       .order("step", { ascending: true }).limit(100);
-    if (readError || !pending?.length) return;
+    if (readError || !pending?.length) return false;
     const atual = new Date(String(pending[0].send_at)).getTime();
     const base = Math.max(Date.now(), atual);
     let previous = base + horas * 3_600_000;
@@ -3865,12 +3938,14 @@ async function darRespiro7d(db: Db, cwConvId: number, horas: number): Promise<vo
         const { error } = await db.from("scheduled_messages")
           .update({ send_at: new Date(target).toISOString() })
           .eq("id", row.id).eq("status", "pending");
-        if (error) { console.warn("darRespiro7d:", error.message); return; }
+        if (error) { console.warn("darRespiro7d:", error.message); return false; }
       }
       previous = target;
     }
+    return true;
   } catch (e) {
     console.warn("darRespiro7d err:", (e as Error).message);
+    return false;
   }
 }
 

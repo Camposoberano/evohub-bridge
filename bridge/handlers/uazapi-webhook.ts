@@ -37,6 +37,7 @@ import {
   normalizeHybridMenuClick,
 } from "../shared/hybrid-menu.ts";
 import {
+  avisarAudioNaoEntendido,
   handleHumanRequest,
   handleMenuClick,
   handleNutricaoClick,
@@ -639,6 +640,7 @@ async function handleUazapiIntent(
   if (!msg.from) return;
   const from = msg.from;
   let intentText = msg.content;
+  let audioSemTexto = isAudioType(msg.msgType);
   if (isAudioType(msg.msgType) && msg.attachments?.length) {
     const audio = msg.attachments[0];
     const transcription = await transcribeAudio(audio.bytes, audio.contentType);
@@ -649,6 +651,7 @@ async function handleUazapiIntent(
       );
     } else {
       intentText = transcription;
+      audioSemTexto = false;
       console.log(
         "uazapi-webhook: áudio transcrito",
         msg.metaMessageId,
@@ -698,6 +701,20 @@ async function handleUazapiIntent(
     );
   } catch (error) {
     console.error("uazapi-webhook auto-enroll erro:", error);
+  }
+
+  if (audioSemTexto) {
+    try {
+      await avisarAudioNaoEntendido(
+        db,
+        channel,
+        from,
+        acct,
+        msg.metaMessageId ?? null,
+      );
+    } catch (error) {
+      console.error("uazapi-webhook audio-sem-texto erro:", error);
+    }
   }
 
   if (enrollment?.deferIntent) {
