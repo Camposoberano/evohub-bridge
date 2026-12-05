@@ -45,6 +45,7 @@ docs/*
 !docs/plano-migracao-n8n.md
 !docs/kit-atendimento-manual.md
 !docs/README.md
+!docs/pendencias.md
 !docs/historico/
 # ATENÇÃO: doc novo em docs/ só entra no git com uma linha `!docs/<arquivo>` aqui.
 !docs/superpowers/

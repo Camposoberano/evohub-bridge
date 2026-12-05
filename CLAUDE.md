@@ -52,6 +52,11 @@
   cria; Claude não digita segredo) + restart fora de 8–20h → o log mostra `senha do Chatwoot usada em
   <rota>` para cada chamador externo a migrar (n8n) → com 1 dia útil de log limpo, `BRIDGE_SECRET_FALLBACK=false`
   corta a reserva. Aceita também cabeçalho `x-bridge-token` (não vai pra log). NÃO ativar sem o dono pedir.
+- **Toda tabela em `public` precisa de RLS ligado (28/11/2026).** A anon key é pública (está no
+  painel). `scheduled_messages`, `sales_sequences` e `funnel_media` foram criadas fora das migrations,
+  sem RLS, e ficaram legíveis por qualquer um até 28/11 (SQL em
+  `supabase/manual/2026-11-28_rls_tres_tabelas.sql`). O bridge e o n8n usam `service_role`, que
+  ignora RLS. Tabela nova = `enable row level security` na mesma migration.
 - **`minio/mc` saiu do Docker Hub:** o serviço auxiliar `minio-createbucket` foi removido do
   compose do Supabase em 25/11/2026 porque travava todo restart. O bucket já existe.
 

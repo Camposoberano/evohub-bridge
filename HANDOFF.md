@@ -1,5 +1,8 @@
 # HANDOFF — Soberano (EVO Hub + Chatwoot + Bridge + Dashboard)
 
+> Resumo de tudo o que foi feito: [`docs/linha-do-tempo.md`](docs/linha-do-tempo.md).
+> Lista única do que falta: [`docs/pendencias.md`](docs/pendencias.md). Este arquivo guarda o estado de cada sessão.
+
 ## ESTADO ATUAL — 2026-12-05 00h50, áudio, preço e análise de vendas
 
 **Build:** SERVIDOR publicado no `main` `4be027e` (PR 63) às 00h42 de 05/12, com o disparador n8n
