@@ -1,5 +1,54 @@
 # HANDOFF — Soberano (EVO Hub + Chatwoot + Bridge + Dashboard)
 
+## ESTADO ATUAL — 2026-12-08 ~12h, checagem ao vivo (só leitura)
+
+Nenhum código novo desde 05/12. Retrato tirado do banco, `/version` e Coolify; nada alterado.
+
+**Build:** SERVIDOR segue no `4be027e` (último deploy 05/12 03h42 UTC). O container **reiniciou
+07/12 18h41 BRT** (dentro da janela de disparo) sem deploy associado; causa não achada nos logs.
+Não houve envio repetido da campanha.
+
+**Campanha de Natal 5895 (`mega-sorgo-5895-dezembro-2026`):** 169 `sent`, 1.082 `pending`,
+6 `skipped` (3 "não compra", 3 "mensagem recente"). 50/dia em 05, 06 e 07/12; 19 até 12h de 08/12;
+envios só 07–19h. **A configuração viva no bucket (`soberano-config/campaigns.json`) foi mudada
+para `capInicial/capMaximo` 50 e `pace.endAt` 30/12** — o arquivo `ops/dezembro-5895-campanha.json`
+ainda diz 44 e 26/12. Confirmar com o dono quem mudou e alinhar o arquivo. Reforço segue 44/dia até 30/12.
+
+**Transcrição:** crédito Gemini/OpenAI **ainda não entrou** — 35 `audio_sem_transcricao` desde
+05/12 (13, 6, 11, 5 por dia), último 08/12 11h40.
+
+**Conversas paradas (08/12):**
+- 2059 e 5412: **pagaram** (comprovante 05/12, "vou enviar pro financeiro"), outcome `won`.
+- 5374 (pago): 2 áudios em 06/12 sem resposta; o funil mandou "condição nos últimos dias" depois
+  do pagamento → confirma a proposta "parar funil de quem pagou".
+- 5392 (pago): áudio 07/12 23h13 sem resposta.
+- 5370 e 5402: "Bom dia" em 07/12 sem resposta humana.
+- 5390: cliente calado desde 04/12; mesmo lembrete aparece 2x em 08/12 12h04 (envio duplo ou eco
+  duplicado — não conferido).
+- 5075: cliente não respondeu mais.
+- `conversations.last_human_reply_at` está nulo mesmo onde o atendente respondeu: campo não é preenchido.
+
+**Funil 7d:** entregando 374/433/477/318 peças por dia (05–08/12); 1.025 `pending`, 35 `failed`,
+293 sequências `running`. Alerta `overdue_funnel_queue` subiu de ~550 para **610**.
+
+**Erros/alertas desde 05/12:**
+- 16 `inbound_processing_failed` (`TypeError` em `uazapi-webhook handleInbound`): 08/12 2 eram de
+  grupo e 1 de áudio de lead do 6836, recuperado pelo watchdog 2 min depois. Causa não investigada.
+- 21 `inbound_action_failed` "Ação do n8n falhou" (05–07/12). Não investigado.
+- `social_token_invalid` (Mega Sorgo Santa Elisa e sorgo brasileiro, 401) e `instagram_sync_error`
+  seguem; `ad_first_step_missing_24h` = 7; `uazapi_instance_disconnected` 6836 "connecting" 08/12
+  09h56, não repetiu.
+
+**Pendente, por ordem:**
+1. **Dono:** crédito Gemini (402) e OpenAI (429).
+2. Responder 5374, 5392, 5370, 5402.
+3. Decidir "parar funil de quem pagou/reclamou/recusou" (caso 5374 confirma o problema).
+4. Alinhar `ops/dezembro-5895-campanha.json` com a config viva (50/dia, 30/12) ou voltar a 44.
+5. Investigar `TypeError` no `handleInbound` (grupos e áudio) e as falhas de ação n8n.
+6. Conferir o lembrete duplicado na 5390.
+7. Seguem do bloco de 05/12: itens 5–8 e a lista em `docs/pendencias.md` (branch
+   `claude/project-thread-ue1z0s`, ainda não mesclada).
+
 ## ESTADO ATUAL — 2026-12-05 00h50, áudio, preço e análise de vendas
 
 **Build:** SERVIDOR publicado no `main` `4be027e` (PR 63) às 00h42 de 05/12, com o disparador n8n
