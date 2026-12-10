@@ -3,6 +3,7 @@
 //   start   -> dispara template oficial pra lista; cada número fica "awaiting"
 // O "resume" (resposta -> sequência) é no hub-webhook. Auth: JWT do dashboard.
 import { admin } from "../shared/supabase.ts";
+import { bloquearCampanhaDireta6836 } from "../shared/campaign-6836-guard.ts";
 import { env } from "../shared/env.ts";
 import { sendMeta } from "../shared/hub.ts";
 import {
@@ -180,6 +181,9 @@ export async function handle(req: Request): Promise<Response> {
           "nenhum canal WhatsApp oficial ativo com phone_number_id — conecte em /conexoes",
       }, 404);
     }
+    if (bloquearCampanhaDireta6836(ch.id, body.instance as string | undefined)) {
+      return json({ error: "campanha do 6836 deve usar a fila com limite compartilhado" }, 409);
+    }
     const { data: secret } = await admin().from("channel_secrets").select(
       "channel_token",
     ).eq("channel_id", ch.id).maybeSingle();
@@ -355,6 +359,9 @@ export async function handle(req: Request): Promise<Response> {
     );
     if (!ch) return json({ error: "canal WhatsApp não encontrado" }, 404);
 
+    if (bloquearCampanhaDireta6836(ch.id, body.instance as string | undefined)) {
+      return json({ error: "campanha do 6836 deve usar a fila com limite compartilhado" }, 409);
+    }
     // Instância explícita pula a exigência de coexistência (mesmo número no oficial e no
     // uazapi) — é como se dispara por um número que só existe do lado não-oficial.
     const instancia = body.instance as string | undefined;
@@ -534,6 +541,9 @@ export async function handle(req: Request): Promise<Response> {
     if (!ch) return json({ error: "canal WhatsApp não encontrado" }, 404);
 
     const instancia = body.instance as string | undefined;
+    if (bloquearCampanhaDireta6836(ch.id, instancia)) {
+      return json({ error: "campanha do 6836 deve usar a fila com limite compartilhado" }, 409);
+    }
     const route = instancia
       ? await getDirectUazapiRoute(ch.id, instancia)
       : await getHybridRoute(ch.id, ch.phone_number_id, ch.phone_number ?? "");
