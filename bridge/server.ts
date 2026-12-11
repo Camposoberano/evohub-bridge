@@ -1611,7 +1611,7 @@ function startCampaignQueueLoop() {
         const camp = state.campaigns.find((c) => c.id === campaignId);
         if (!camp?.flow) continue;
 
-        const item = isRecentAudienceCampaign(campaignId)
+        const item = (isRecentAudienceCampaign(campaignId) || campaignId === "natal-6836-2026")
           ? await reservarProximoItem(db, campaignId)
           : await reservarProximoItemRotacao(db, campaignId);
         if (!item) continue;
@@ -1754,7 +1754,7 @@ function startCampaignQueueLoop() {
             continue;
           }
 
-          if (campaignId.startsWith("regional-6836-")) {
+          if (campaignId.startsWith("regional-6836-") || campaignId === "natal-6836-2026") {
             let result: string;
             try {
               result = await conferir5895AntesDoEnvio(item.contact_key);
