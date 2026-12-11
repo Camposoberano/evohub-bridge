@@ -1,5 +1,8 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { avaliarHistorico5895 } from "../shared/campaign-regional-crosscheck.ts";
+import {
+  avaliarEtiquetas6836,
+  avaliarHistorico5895,
+} from "../shared/campaign-regional-crosscheck.ts";
 
 const phone = "5585999991111";
 const own = {
@@ -32,4 +35,15 @@ Deno.test("exige identidade da linha de origem coerente", () => {
     avaliarHistorico5895(phone, own, []),
     "sem_correspondencia_identificada",
   );
+});
+
+Deno.test("protege etiquetas e suspende catálogo ou etiqueta não resolvidos", () => {
+  const cat = [{ labelid: "1", name: "Não compra" }, {
+    labelid: "2",
+    name: "Região Sul",
+  }];
+  assertEquals(avaliarEtiquetas6836(["1"], cat), "contato_protegido");
+  assertEquals(avaliarEtiquetas6836(["2"], cat), "sem_etiqueta_de_protecao");
+  assertEquals(avaliarEtiquetas6836(["3"], cat), "etiqueta_desconhecida");
+  assertEquals(avaliarEtiquetas6836("inválida", cat), "etiquetas_invalidas");
 });

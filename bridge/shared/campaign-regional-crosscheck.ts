@@ -5,6 +5,43 @@ type Chat = {
   wa_chatlid?: unknown;
   wa_isGroup?: unknown;
 };
+type Label = { labelid?: unknown; name?: unknown };
+const normalizar = (s: unknown) =>
+  String(s ?? "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+export function avaliarEtiquetas6836(raw: unknown, catalog: Label[]): string {
+  const map = new Map<string, string>();
+  for (const l of catalog) {
+    const id = String(l.labelid ?? ""), name = String(l.name ?? "");
+    if (!id || !name || map.has(id)) return "catalogo_invalido";
+    map.set(id, normalizar(name));
+  }
+  let labels: unknown = raw;
+  if (typeof labels === "string") {
+    try {
+      labels = JSON.parse(labels);
+    } catch {
+      return "etiquetas_invalidas";
+    }
+  }
+  if (!Array.isArray(labels)) return "etiquetas_invalidas";
+  const protectedNames = new Set([
+    "pago",
+    "nao compra",
+    "2027",
+    "fornecedor",
+    "numero duplicado apagar",
+    "juazeiro",
+  ]);
+  for (const id of labels) {
+    const name = map.get(String(id));
+    if (!name) return "etiqueta_desconhecida";
+    if (protectedNames.has(name) || /^589[56]/.test(name)) {
+      return "contato_protegido";
+    }
+  }
+  return "sem_etiqueta_de_protecao";
+}
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 function aliases(value: unknown): Set<string> {
   const p = digits(value);

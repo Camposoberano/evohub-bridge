@@ -15,10 +15,16 @@ const instances = [{ name: "6836", status: "connected", token: "a" }, {
 function api(page: Record<string, unknown>): CrosscheckApi {
   return {
     list: async () => instances,
+    get: async () => ({ ok: true, data: [] as never }),
     post: async (path) => ({
       ok: true,
       data: path === "/chat/details"
-        ? { phone, wa_chatid: phone + "@s.whatsapp.net", wa_chatlid: "own@lid" }
+        ? {
+          phone,
+          wa_chatid: phone + "@s.whatsapp.net",
+          wa_chatlid: "own@lid",
+          wa_label: [],
+        }
         : page,
     }),
   };
@@ -50,6 +56,7 @@ Deno.test("recusa paginação incompleta e linha desconectada", async () => {
     () =>
       conferir5895AntesDoEnvio(phone, {
         list: async () => [],
+        get: async () => ({ ok: true, data: [] as never }),
         post: async () => ({ ok: true, data: {} }),
       }),
     Error,

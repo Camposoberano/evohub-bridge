@@ -1,5 +1,8 @@
-import { avaliarHistorico5895 } from "./campaign-regional-crosscheck.ts";
-import { instPost, listInstances } from "./uazapi.ts";
+import {
+  avaliarEtiquetas6836,
+  avaliarHistorico5895,
+} from "./campaign-regional-crosscheck.ts";
+import { instGet, instPost, listInstances } from "./uazapi.ts";
 
 type Json = Record<string, unknown>;
 type Response = { ok: boolean; data: Json };
@@ -7,12 +10,13 @@ type Instance = { name: string; status: string; token: string };
 export type CrosscheckApi = {
   list: () => Promise<Instance[]>;
   post: (path: string, token: string, body: unknown) => Promise<Response>;
+  get: (path: string, token: string) => Promise<Response>;
 };
 
 /** Consulta sem cache; qualquer identidade não resolvida mantém o envio suspenso. */
 export async function conferir5895AntesDoEnvio(
   phone: string,
-  api: CrosscheckApi = { list: listInstances, post: instPost },
+  api: CrosscheckApi = { list: listInstances, post: instPost, get: instGet },
 ): Promise<string> {
   const instances = await api.list();
   const select = (name: string) => {
@@ -33,6 +37,15 @@ export async function conferir5895AntesDoEnvio(
   ) {
     throw new Error("identidade do contato no 6836 indisponível");
   }
+  const labels = await api.get("/labels", ownToken);
+  if (!labels.ok || !Array.isArray(labels.data)) {
+    throw new Error("catálogo de etiquetas indisponível");
+  }
+  const labelStatus = avaliarEtiquetas6836(
+    ownResponse.data.wa_label,
+    labels.data,
+  );
+  if (labelStatus !== "sem_etiqueta_de_protecao") return labelStatus;
   const chats: Json[] = [];
   const ids = new Set<string>();
   let offset = 0, total: number | null = null;
