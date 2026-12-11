@@ -8,7 +8,7 @@
 // variáveis do contato ({{nome}}, {{var}} capturadas) e os efeitos dos nós de lógica
 // (Ação/API/Transfer), roteia o nó IA (Jev) e o texto livre, captura perguntas abertas (input),
 // e encadeia o nó "Ir para fluxo" (goto). Tudo gated por env, default-off.
-import { claimDelivery, type DbClient } from "./supabase.ts";
+import { claimDelivery, publicRpc, type DbClient } from "./supabase.ts";
 import { readCampaigns } from "./campaigns.ts";
 import { escolherListener } from "./keyword-listeners.ts";
 import { dentroDaJanela, inicioDoDiaBrt, PACE_PADRAO } from "./campaign-pace.ts";
@@ -613,6 +613,16 @@ export async function pumpFlowTimeouts(
           });
           console.log("flow-timeout: reforço cancelado", camp.id, p.contact_key.slice(-4), elegivel.reason);
           continue;
+        }
+        // Reserva na mesma cota transacional das aberturas do 6836. Uma falha
+        // mantém a vaga consumida: o provedor pode ter aceitado um envio incerto.
+        if (camp.id === "natal-6836-2026") {
+          if (String(canal.id) !== "c48b43ec-83c2-46d8-bb38-d00e2fb9115f") throw new Error("canal de reforço inválido");
+          const quota = await publicRpc(db, "reserve_6836_followup_quota", {
+            p_campaign_id: camp.id, p_contact_key: p.contact_key, p_step_id: p.step_id,
+          });
+          if (quota.error) throw quota.error;
+          if (quota.data !== true) continue;
         }
         // Reserva antes de enviar: resultado incerto conta no teto e nunca é repetido.
         if (!await claimFlowStep(db, camp.id, p.contact_key, p.step_id)) continue;
