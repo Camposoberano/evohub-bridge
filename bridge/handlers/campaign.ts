@@ -5,6 +5,9 @@
 import { admin } from "../shared/supabase.ts";
 import { bloquearCampanhaDireta6836 } from "../shared/campaign-6836-guard.ts";
 import { listarRascunhosRegionais } from "../shared/campaign-regional-drafts.ts";
+import { prepararPreviaRegional } from "../shared/campaign-regional-preview.ts";
+import { conferir5895AntesDoEnvio } from "../shared/campaign-regional-live-check.ts";
+import { cotaRegionalDisponivel } from "../shared/campaign-regional-quota.ts";
 import { env } from "../shared/env.ts";
 import { sendMeta } from "../shared/hub.ts";
 import {
@@ -104,6 +107,19 @@ export async function handle(req: Request): Promise<Response> {
 
   const body = await req.json().catch(() => ({})) as Json;
   const action = body.action as string;
+  if (action === "prever-lote-regional") {
+    const candidates = body.candidates;
+    if (!Array.isArray(candidates) || candidates.length > 50) {
+      return json({ error: "informe até 50 contatos" }, 400);
+    }
+    try {
+      const remaining = await cotaRegionalDisponivel(admin());
+      const result = await prepararPreviaRegional(candidates, remaining, (candidate) => conferir5895AntesDoEnvio(candidate.phone, undefined, candidate));
+      return json({ ...result, remaining, aviso: "Prévia: revalidar antes do envio; nenhum contato foi enfileirado." });
+    } catch {
+      return json({ error: "não foi possível preparar a prévia" }, 400);
+    }
+  }
   if (action === "listar-rascunhos-regionais") {
     try {
       const rascunhos = await listarRascunhosRegionais(admin());

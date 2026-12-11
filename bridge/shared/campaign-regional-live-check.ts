@@ -3,6 +3,7 @@ import {
   avaliarHistorico5895,
 } from "./campaign-regional-crosscheck.ts";
 import { instGet, instPost, listInstances } from "./uazapi.ts";
+import { validarClassificacaoRegional } from "./campaign-regional-classification.ts";
 
 type Json = Record<string, unknown>;
 type Response = { ok: boolean; data: Json };
@@ -17,6 +18,7 @@ export type CrosscheckApi = {
 export async function conferir5895AntesDoEnvio(
   phone: string,
   api: CrosscheckApi = { list: listInstances, post: instPost, get: instGet },
+  expected?: { region: string; age: string },
 ): Promise<string> {
   const instances = await api.list();
   const select = (name: string) => {
@@ -37,6 +39,7 @@ export async function conferir5895AntesDoEnvio(
   ) {
     throw new Error("identidade do contato no 6836 indisponível");
   }
+  if (expected && !validarClassificacaoRegional(phone, ownResponse.data.wa_lastMsgTimestamp, expected.region, expected.age, Date.now())) return "classificacao_desatualizada";
   const labels = await api.get("/labels", ownToken);
   if (!labels.ok || !Array.isArray(labels.data)) {
     throw new Error("catálogo de etiquetas indisponível");
