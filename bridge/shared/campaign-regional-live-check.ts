@@ -76,6 +76,36 @@ export async function conferir5895AntesDoEnvio(
     }
     if (pagination?.hasMore === false) {
       if (chats.length !== total) throw new Error("conversas 5895 incompletas");
+      // A listagem pode omitir telefones que aparecem nos detalhes. Só aceita
+      // o número quando o detalhe pertence exatamente ao mesmo chat e não é LID.
+      for (let i = 0; i < chats.length; i++) {
+        const chat = chats[i];
+        const jid = String(chat.wa_chatid ?? "");
+        const phone = String(chat.phone ?? "").replace(/\D/g, "");
+        if (
+          chat.wa_isGroup || jid.endsWith("@g.us") ||
+          /^55\d{10,11}$/.test(phone) ||
+          /^55\d{10,11}@s\.whatsapp\.net$/.test(jid)
+        ) continue;
+        const identifier = jid || String(chat.wa_chatlid ?? "");
+        if (!identifier) continue;
+        const detail = await api.post("/chat/details", otherToken, {
+          number: identifier,
+        });
+        if (!detail.ok) {
+          throw new Error("detalhes de identidade 5895 indisponíveis");
+        }
+        const resolved = String(detail.data.phone ?? "").replace(/\D/g, "");
+        const lidDigits = jid.endsWith("@lid")
+          ? jid.split("@")[0].replace(/\D/g, "")
+          : "";
+        if (
+          String(detail.data.id ?? "") === String(chat.id) &&
+          /^55\d{10,11}$/.test(resolved) && resolved !== lidDigits
+        ) {
+          chats[i] = { ...chat, phone: resolved };
+        }
+      }
       return avaliarHistorico5895(phone, ownResponse.data, chats);
     }
     const next = pagination?.nextOffset;

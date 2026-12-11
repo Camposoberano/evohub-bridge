@@ -63,3 +63,37 @@ Deno.test("recusa paginação incompleta e linha desconectada", async () => {
     "indisponível",
   );
 });
+
+Deno.test("detalhe confirmado do mesmo chat identifica correspondência antes do envio", async () => {
+  const service: CrosscheckApi = {
+    list: async () => instances,
+    get: async () => ({ ok: true, data: [] as never }),
+    post: async (path, token) => {
+      if (path === "/chat/find") {
+        return {
+          ok: true,
+          data: {
+            chats: [{ id: "a", wa_chatid: "other@lid" }],
+            pagination: { offset: 0, totalRecords: 1, hasMore: false },
+          },
+        };
+      }
+      if (token === "a") {
+        return {
+          ok: true,
+          data: {
+            phone,
+            wa_chatid: phone + "@s.whatsapp.net",
+            wa_chatlid: "own@lid",
+            wa_label: [],
+          },
+        };
+      }
+      return { ok: true, data: { id: "a", phone } };
+    },
+  };
+  assertEquals(
+    await conferir5895AntesDoEnvio(phone, service),
+    "correspondencia_5895",
+  );
+});
