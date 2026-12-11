@@ -34,7 +34,7 @@ export function avaliarEtiquetas6836(raw: unknown, catalog: Label[]): string {
     "juazeiro",
   ]);
   for (const id of labels) {
-    const name = map.get(String(id));
+    const name = map.get(String(id).split(":").at(-1) ?? "");
     if (!name) return "etiqueta_desconhecida";
     if (protectedNames.has(name) || /^589[56]/.test(name)) {
       return "contato_protegido";

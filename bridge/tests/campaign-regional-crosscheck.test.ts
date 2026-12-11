@@ -43,6 +43,7 @@ Deno.test("protege etiquetas e suspende catálogo ou etiqueta não resolvidos", 
     name: "Região Sul",
   }];
   assertEquals(avaliarEtiquetas6836(["1"], cat), "contato_protegido");
+  assertEquals(avaliarEtiquetas6836(["origem:1"], cat), "contato_protegido");
   assertEquals(avaliarEtiquetas6836(["2"], cat), "sem_etiqueta_de_protecao");
   assertEquals(avaliarEtiquetas6836(["3"], cat), "etiqueta_desconhecida");
   assertEquals(avaliarEtiquetas6836("inválida", cat), "etiquetas_invalidas");
