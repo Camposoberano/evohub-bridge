@@ -4,6 +4,7 @@
 // O "resume" (resposta -> sequência) é no hub-webhook. Auth: JWT do dashboard.
 import { admin } from "../shared/supabase.ts";
 import { bloquearCampanhaDireta6836 } from "../shared/campaign-6836-guard.ts";
+import { listarRascunhosRegionais } from "../shared/campaign-regional-drafts.ts";
 import { env } from "../shared/env.ts";
 import { sendMeta } from "../shared/hub.ts";
 import {
@@ -103,9 +104,25 @@ export async function handle(req: Request): Promise<Response> {
 
   const body = await req.json().catch(() => ({})) as Json;
   const action = body.action as string;
+  if (action === "listar-rascunhos-regionais") {
+    try {
+      const rascunhos = await listarRascunhosRegionais(admin());
+      return json({ rascunhos, limite_diario_compartilhado: 50 });
+    } catch (error) {
+      console.error("rascunhos-regionais:", error);
+      return json({ error: "rascunhos regionais indisponíveis" }, 503);
+    }
+  }
   const state = await readCampaigns();
 
   if (action === "status") {
+    let rascunhosRegionais: unknown[] | null = null;
+    try {
+      rascunhosRegionais = await listarRascunhosRegionais(admin());
+    } catch (error) {
+      // O status das campanhas existentes continua disponível se a nova tabela falhar.
+      console.warn("rascunhos-regionais indisponíveis:", error);
+    }
     const counts: Record<
       string,
       { awaiting: number; active: number; done: number }
@@ -141,6 +158,7 @@ export async function handle(req: Request): Promise<Response> {
       counts,
       pace,
       officialChannel: official,
+      rascunhosRegionais,
     });
   }
 
