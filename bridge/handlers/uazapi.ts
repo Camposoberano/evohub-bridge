@@ -8,6 +8,7 @@ import { adminPost, instDelete, instGet, instPost, instPut, listInstances, token
 import { addInboxMembers, createApiInbox, type CwAcct, envAcct, profileId, setInboxWebhook } from "../shared/chatwoot.ts";
 import { acctByKey } from "../shared/accounts.ts";
 import { admin } from "../shared/supabase.ts";
+import { bloquearDisparoMassa6836 } from "../shared/campaign-6836-guard.ts";
 
 const ASSIGN_BUCKET = "soberano-config";
 const ASSIGN_FILE = "instance-telas.json";
@@ -91,6 +92,10 @@ export async function handle(req: Request): Promise<Response> {
   const body = await req.json().catch(() => ({})) as Json;
   const action = body.action as string;
   const instance = body.instance as string | undefined;
+
+  if (bloquearDisparoMassa6836(instance, action)) {
+    return json({ error: "campanha do 6836 deve usar a fila com limite compartilhado" }, 409);
+  }
 
   try {
     // Ações que não precisam de instância (admin)
