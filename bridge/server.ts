@@ -146,6 +146,7 @@ import {
   ultimoEnvioAt,
 } from "./shared/campaign-queue.ts";
 import { validarContatoAntesDaCampanha } from "./shared/campaign-preflight.ts";
+import { conferir5895AntesDoEnvio } from "./shared/campaign-regional-live-check.ts";
 import { runFlow } from "./shared/flow-runner.ts";
 import { gravadorDeFluxo } from "./shared/flow-record.ts";
 import { saveFlowPosition } from "./shared/flow-state.ts";
@@ -1751,6 +1752,26 @@ function startCampaignQueueLoop() {
           if (decisionNow?.campaignId !== campaignId) {
             await devolverReserva(db, item.id);
             continue;
+          }
+
+          if (campaignId.startsWith("regional-6836-")) {
+            let result: string;
+            try {
+              result = await conferir5895AntesDoEnvio(item.contact_key);
+            } catch (error) {
+              await devolverReserva(db, item.id);
+              console.warn("campanha regional: conferência 5895 indisponível", String(error).slice(0, 160));
+              continue;
+            }
+            if (result === "correspondencia_5895") {
+              await marcarPulado(db, item.id, "correspondência no 5895");
+              continue;
+            }
+            if (result !== "sem_correspondencia_identificada") {
+              await devolverReserva(db, item.id);
+              console.warn("campanha regional: identidade não comprovada", result);
+              continue;
+            }
           }
 
           runFlowIniciado = true;
