@@ -197,6 +197,13 @@ export async function flowChannelFor(
   );
   return {
     route,
+    allowSend: async (to: string) => {
+      const { data, error } = await db.from("contacts").select("attributes")
+        .eq("channel_id", channel.id).eq("external_contact_id", to).maybeSingle();
+      if (error) throw error;
+      const attrs = (data?.attributes ?? {}) as Record<string, unknown>;
+      return attrs.blocked !== true;
+    },
     token: secret?.channel_token as string | undefined,
     phoneNumberId,
   };

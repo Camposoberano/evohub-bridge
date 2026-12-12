@@ -268,12 +268,24 @@ async function handleInbound(db: ReturnType<typeof admin>, p: Json, rawEventId =
       continue;
     }
 
+    // Uma recusa explícita interrompe o contato antes de roteamento de clique e da
+    // sincronização com Chatwoot, que pode ser lenta. A rotina idempotente é repetida
+    // depois da ingestão para cobrir um contato recém-criado.
+    const recusaExplicita = msg.direction === "incoming" && isNegativeIntent(msg.content);
+    if (recusaExplicita) {
+      try {
+        await stopContactAutomation(db, String(channel.id), msg.from, "explicit-reply");
+      } catch (error) {
+        console.error("uazapi: bloqueio antecipado da recusa falhou:", error);
+      }
+    }
+
     // Clique interativo precisa responder primeiro. A sincronização com Chatwoot
     // pode sofrer latência e não deve segurar uma ação de compra/novo tamanho.
     let ownedDecemberClick = false;
     let skipDecemberReplay = false;
     let decemberCompletedKey: string | null = null;
-    if (msg.direction === "incoming" && msg.menuClickId) {
+    if (msg.direction === "incoming" && msg.menuClickId && !recusaExplicita) {
       try {
         // A Uazapi manda o título no lugar do id, e "Ver preço" vira clique do menu antigo.
         // Botão de campanha que o fluxo está esperando é respondido só pelo fluxo.
@@ -379,7 +391,7 @@ async function handleInbound(db: ReturnType<typeof admin>, p: Json, rawEventId =
       // Reentrega do mesmo clique já pertence ao fluxo; nunca direcionar a outra rota.
       if (skipDecemberReplay) continue;
       if (marketingConsentChoice(msg.menuClickId)) continue;
-      if (isNegativeIntent(msg.content)) {
+      if (recusaExplicita) {
         try {
           await recordMarketingConsent({ db, channelId: String(channel.id), phone: msg.from,
             choice: "no", inboundMessageId: msg.metaMessageId });

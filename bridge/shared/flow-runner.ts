@@ -69,6 +69,8 @@ export type FlowPosition = {
 };
 
 export type FlowChannel = {
+  /** Retesta a recusa antes de cada peça, inclusive após os intervalos do fluxo. */
+  allowSend?: (to: string) => Promise<boolean>;
   /** rota não-oficial; null força tudo pelo oficial */
   route: HybridRoute | null;
   /** Quando true, não usa a Meta como fallback se a rota UAZAPI falhar. */
@@ -347,6 +349,9 @@ export async function runFlow(
     // vazia.
     if (step.delaySeg && step !== enviar[0]) {
       await new Promise((r) => setTimeout(r, step.delaySeg! * 1000));
+    }
+    if (flowChannel.allowSend && !await flowChannel.allowSend(to)) {
+      return { enviados, falhas, position: { stepId: null, done: true } };
     }
     const sent = await enviarStep(flowChannel, to, step, vars);
     if (sent.ok) {
