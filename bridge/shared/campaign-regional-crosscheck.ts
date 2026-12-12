@@ -1,5 +1,6 @@
 /** Avaliação conservadora de uma leitura completa e atual das duas linhas. */
 type Chat = {
+  id?: unknown;
   phone?: unknown;
   wa_chatid?: unknown;
   wa_chatlid?: unknown;
@@ -73,6 +74,7 @@ export function avaliarHistorico5895(
   phone: string,
   own: Chat,
   chats: Chat[],
+  knownUnresolved: ReadonlySet<string> = new Set(),
 ): string {
   const keys = aliases(phone), ownPhones = phones(own), ownLid = lid(own);
   if (
@@ -89,7 +91,7 @@ export function avaliarHistorico5895(
       (matchLid && matchLid === ownLid)
     ) return "correspondencia_5895";
     // LIDs podem ser diferentes entre contas; sem telefone não se prova ausência.
-    if (!matchPhones.size) unknown = true;
+    if (!matchPhones.size && !knownUnresolved.has(String(chat.id ?? ""))) unknown = true;
   }
   return unknown
     ? "identidade_5895_nao_resolvida"
