@@ -6,6 +6,7 @@ import { admin, claimDelivery, releaseDelivery } from "../shared/supabase.ts";
 import { timingSafeEqual } from "../shared/hmac.ts";
 import { env, optionalEnv } from "../shared/env.ts";
 import { type InboundAttachment, ingestInbound } from "../shared/inbound.ts";
+import { inboundErrorReason } from "../shared/inbound-error-reason.ts";
 import { accountForChannel } from "../shared/accounts.ts";
 import { instPost, listInstances, tokenForInstance } from "../shared/uazapi.ts";
 import { redactSecrets, sufixoContato } from "../shared/redact.ts";
@@ -60,15 +61,6 @@ import { reconcile5895VideoNotice } from "../shared/reconcile-5895.ts";
 
 type Json = Record<string, unknown>;
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
-
-function inboundErrorReason(error: unknown): string {
-  const message = error instanceof Error ? error.message.toLowerCase() : "";
-  if (/await_response|timeout|timed out/.test(message)) return "Consulta à UAZAPI expirou";
-  if (/chatwoot|502|503/.test(message)) return "Chatwoot indisponível";
-  if (/n8n/.test(message)) return "Ação do n8n falhou";
-  if (/token|credencia/.test(message)) return "Credencial da instância indisponível";
-  return error instanceof Error ? error.name : "Falha desconhecida";
-}
 
 export async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") {
