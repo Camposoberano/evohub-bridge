@@ -15,9 +15,9 @@ function fake(reserved: number | null, sent: number, processing: number, fail = 
   } }) };
 }
 Deno.test("cota considera reservas e envios anteriores", async () => {
-  assertEquals(await cotaRegionalDisponivel(fake(12, 8, 1) as never), 38);
-  assertEquals(await cotaRegionalDisponivel(fake(null, 48, 1) as never), 1);
-  assertEquals(await cotaRegionalDisponivel(fake(50, 0, 0) as never), 0);
+  assertEquals(await cotaRegionalDisponivel(fake(12, 8, 1) as never), 63);
+  assertEquals(await cotaRegionalDisponivel(fake(null, 73, 1) as never), 1);
+  assertEquals(await cotaRegionalDisponivel(fake(75, 0, 0) as never), 0);
 });
 Deno.test("falha no banco não libera cota", async () => {
   await assertRejects(() => cotaRegionalDisponivel(fake(null, 0, 0, true) as never), Error, "indisponível");

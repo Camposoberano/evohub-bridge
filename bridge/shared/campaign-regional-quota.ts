@@ -13,5 +13,5 @@ export async function cotaRegionalDisponivel(db: DbClient, now = Date.now()): Pr
   if (quota.error || sent.error || processing.error || sent.count == null || processing.count == null) throw Error("Cota do 6836 indisponível");
   const reserved = Number(quota.data?.reserved ?? 0);
   if (!Number.isInteger(reserved) || reserved < 0) throw Error("Cota do 6836 inválida");
-  return Math.max(0, 50 - Math.max(reserved, sent.count + processing.count));
+  return Math.max(0, 75 - Math.max(reserved, sent.count + processing.count));
 }
