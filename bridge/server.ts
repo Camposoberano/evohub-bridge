@@ -99,6 +99,7 @@ import {
   claimDelivery,
   claimDeliveryWithTtl,
   publicTable,
+  publicRpc,
   releaseDelivery,
 } from "./shared/supabase.ts";
 import { tokenForInstance, uazapiConfigured } from "./shared/uazapi.ts";
@@ -146,6 +147,8 @@ import {
   ultimoEnvioAt,
 } from "./shared/campaign-queue.ts";
 import { validarContatoAntesDaCampanha } from "./shared/campaign-preflight.ts";
+import { marcarNumeroSemWhatsapp } from "./shared/campaign-invalid-whatsapp.ts";
+import { getDirectUazapiRoute } from "./shared/hybrid.ts";
 import { conferir5895AntesDoEnvio } from "./shared/campaign-regional-live-check.ts";
 import { carregarHistoricoConfirmado, carregarIdentidadesPendentes } from "./shared/campaign-known-unresolved.ts";
 import { runFlow } from "./shared/flow-runner.ts";
@@ -1566,6 +1569,13 @@ const isRecentAudienceCampaign = (id: string): boolean =>
   id === DEZEMBRO_5895_CAMPAIGN_ID;
 const TRES_DIAS_MS = 3 * 24 * 60 * 60_000;
 
+/** Descarta antes do envio e devolve a vaga da campanha 6836. */
+async function pularItemAntesDoEnvio(db: ReturnType<typeof admin>, campaignId: string, id: string, motivo: string): Promise<void> {
+  if (campaignId !== "natal-6836-2026") return await marcarPulado(db, id, motivo);
+  const result = await publicRpc(db, "skip_6836_before_send", { p_id: id, p_reason: motivo });
+  if (result.error || result.data !== true) throw result.error ?? Error("falha ao liberar vaga");
+}
+
 function startCampaignQueueLoop() {
   if (optionalEnv("CAMPAIGN_QUEUE_ENABLED") === "false") return;
   // Trava de reentrância. `setInterval` dispara de 60 em 60s SEM esperar a rodada anterior
@@ -1579,6 +1589,7 @@ function startCampaignQueueLoop() {
   const run = async () => {
     if (rodando) return;
     rodando = true;
+    let tentarProximo = false;
     try {
       const db = admin();
       const abandonadas = await marcarProcessamentosAbandonados(db);
@@ -1625,7 +1636,7 @@ function startCampaignQueueLoop() {
             )
             .eq("id", item.channel_id).maybeSingle();
           if (!canal) {
-            await marcarPulado(db, item.id, "canal não encontrado");
+            await pularItemAntesDoEnvio(db, campaignId, item.id, "canal não encontrado");
             continue;
           }
           // Bot travado à mão vale mais que qualquer campanha. item.contact_key é o
@@ -1639,7 +1650,7 @@ function startCampaignQueueLoop() {
             item.contact_key,
           );
           if (muted) {
-            await marcarPulado(db, item.id, "bot-off");
+            await pularItemAntesDoEnvio(db, campaignId, item.id, "bot-off");
             continue;
           }
 
@@ -1657,7 +1668,7 @@ function startCampaignQueueLoop() {
                 item.contact_key,
               );
               if (exclusao) {
-                await marcarPulado(db, item.id, "etiqueta-" + exclusao);
+                await pularItemAntesDoEnvio(db, campaignId, item.id, "etiqueta-" + exclusao);
                 continue;
               }
             }
@@ -1675,8 +1686,9 @@ function startCampaignQueueLoop() {
             continue;
           }
           if (bloqueioComercial) {
-            await marcarPulado(
+            await pularItemAntesDoEnvio(
               db,
+              campaignId,
               item.id,
               motivoDoBloqueio(bloqueioComercial),
             );
@@ -1718,7 +1730,22 @@ function startCampaignQueueLoop() {
             continue;
           }
           if (!preflight.eligible) {
-            await marcarPulado(db, item.id, preflight.reason);
+            if (campaignId === "natal-6836-2026" && preflight.reason === "número não está mais no WhatsApp") {
+              let motivo = preflight.reason;
+              try {
+                const route = ch.route ?? await getDirectUazapiRoute(String(canal.id), String(canal.name ?? ""));
+                if (!route) throw Error("rota indisponível");
+                await marcarNumeroSemWhatsapp(route, item.contact_key);
+              } catch (error) {
+                motivo += "; etiqueta não compra pendente";
+                console.warn("campaign-queue: etiqueta não compra pendente", item.contact_key.slice(-4), String(error).slice(0, 120));
+              }
+              const released = await publicRpc(db, "skip_6836_before_send", { p_id: item.id, p_reason: motivo });
+              if (released.error || released.data !== true) throw released.error ?? Error("falha ao liberar vaga");
+              tentarProximo = true;
+              continue;
+            }
+            await pularItemAntesDoEnvio(db, campaignId, item.id, preflight.reason);
             console.log(
               "campaign-preflight: contato pulado",
               campaignId,
@@ -1767,7 +1794,7 @@ function startCampaignQueueLoop() {
               continue;
             }
             if (result === "correspondencia_5895") {
-              await marcarPulado(db, item.id, "correspondência no 5895");
+              await pularItemAntesDoEnvio(db, campaignId, item.id, "correspondência no 5895");
               continue;
             }
             if (result !== "sem_correspondencia_identificada") {
@@ -1849,6 +1876,7 @@ function startCampaignQueueLoop() {
       console.error("campaign-queue loop erro:", e);
     } finally {
       rodando = false;
+      if (tentarProximo) setTimeout(run, 1000);
     }
   };
   setTimeout(run, 120_000);
