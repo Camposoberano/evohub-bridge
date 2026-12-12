@@ -53,6 +53,17 @@ export function shouldCancelTerminal5895(funnel: unknown, blocked: string | null
     (blocked === "nao-compra" || blocked === "ja-comprou");
 }
 
+/** A mesma regra de bloqueio usada pelo envio, aplicada antes de ocupar a fila. */
+export function blockedByEarlierFailedStep(candidate: Json, failed: Json[]): boolean {
+  const payload = candidate.payload && typeof candidate.payload === "object" ? candidate.payload as Json : {};
+  const sequence = String(payload.__funnel_sequence_id ?? "");
+  return failed.some((previous) => {
+    if (previous.conversation_id !== candidate.conversation_id || previous.funnel !== candidate.funnel || previous.status !== "failed" || Number(previous.step) >= Number(candidate.step)) return false;
+    const old = previous.payload && typeof previous.payload === "object" ? previous.payload as Json : {};
+    return !sequence || old.__funnel_sequence_id === sequence;
+  });
+}
+
 /** Lista IDs, nunca payload, para o workflow não carregar conteúdo nem segredo do banco. */
 async function due(): Promise<Response> {
   if (!isWithinFunnelSendHours()) {
@@ -107,7 +118,7 @@ async function due(): Promise<Response> {
     const sevenDayRows: Json[] = [];
     for (let offset = 0; offset < 5000; offset += 1000) {
       const page = await db.from("scheduled_messages")
-        .select("id,conversation_id,send_at,funnel,step")
+        .select("id,conversation_id,send_at,funnel,step,payload")
         .eq("status", "pending").eq("funnel", MEGA_SORGO_7D_VERSION)
         .order("step", { ascending: true }).order("id", { ascending: true })
         .range(offset, offset + 999);
@@ -120,8 +131,21 @@ async function due(): Promise<Response> {
       const key = String(row.conversation_id);
       if (!firstByConversation.has(key)) firstByConversation.set(key, row);
     }
+    // Ações com etapa anterior falha precisam de conciliação, não de uma
+    // tentativa idêntica a cada minuto que ocupa a fila e gera alertas.
+    const failed: Json[] = [];
+    for (let offset = 0; offset < 5000; offset += 1000) {
+      const page = await db.from("scheduled_messages")
+        .select("conversation_id,funnel,step,status,payload")
+        .eq("status", "failed").eq("funnel", MEGA_SORGO_7D_VERSION)
+        .order("id", { ascending: true }).range(offset, offset + 999);
+      if (page.error) return json({ ok: false, error: "falha ao consultar bloqueios da fila 7d" }, 503);
+      failed.push(...(page.data ?? []) as Json[]);
+      if ((page.data ?? []).length < 1000) break;
+      if (offset === 4000) return json({ ok: false, error: "limite de bloqueios da fila 7d" }, 503);
+    }
     results.push({ data: [...firstByConversation.values()]
-      .filter((row) => Date.parse(String(row.send_at)) <= Date.now()), error: null });
+      .filter((row) => Date.parse(String(row.send_at)) <= Date.now() && !blockedByEarlierFailedStep(row, failed)), error: null });
   }
   const unique = new Map<string, Json>();
   for (const result of results) {
