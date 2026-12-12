@@ -97,3 +97,12 @@ Deno.test("detalhe confirmado do mesmo chat identifica correspondência antes do
     "correspondencia_5895",
   );
 });
+Deno.test("exclui telefone histórico mesmo quando o chat não aparece na leitura atual", async () => {
+  const page = { chats: [], pagination: { offset: 0, totalRecords: 0, hasMore: false } };
+  assertEquals(await conferir5895AntesDoEnvio(phone, api(page), undefined, new Map(), new Map([["antigo", phone]])), "correspondencia_5895");
+});
+
+Deno.test("número estrangeiro identificado não bloqueia público brasileiro", async () => {
+  const page = { chats: [{ id: "exterior", wa_chatid: "441234567890@s.whatsapp.net" }], pagination: { offset: 0, totalRecords: 1, hasMore: false } };
+  assertEquals(await conferir5895AntesDoEnvio(phone, api(page)), "sem_correspondencia_identificada");
+});

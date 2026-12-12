@@ -147,7 +147,7 @@ import {
 } from "./shared/campaign-queue.ts";
 import { validarContatoAntesDaCampanha } from "./shared/campaign-preflight.ts";
 import { conferir5895AntesDoEnvio } from "./shared/campaign-regional-live-check.ts";
-import { carregarIdentidadesPendentes } from "./shared/campaign-known-unresolved.ts";
+import { carregarHistoricoConfirmado, carregarIdentidadesPendentes } from "./shared/campaign-known-unresolved.ts";
 import { runFlow } from "./shared/flow-runner.ts";
 import { gravadorDeFluxo } from "./shared/flow-record.ts";
 import { saveFlowPosition } from "./shared/flow-state.ts";
@@ -1759,7 +1759,8 @@ function startCampaignQueueLoop() {
             let result: string;
             try {
               const marked = campaignId === "natal-6836-2026" ? await carregarIdentidadesPendentes(db) : new Map<string, string>();
-              result = await conferir5895AntesDoEnvio(item.contact_key, undefined, undefined, marked);
+              const historical = campaignId === "natal-6836-2026" ? await carregarHistoricoConfirmado(db) : new Map<string, string>();
+              result = await conferir5895AntesDoEnvio(item.contact_key, undefined, undefined, marked, historical);
             } catch (error) {
               await devolverReserva(db, item.id);
               console.warn("campanha regional: conferência 5895 indisponível", String(error).slice(0, 160));

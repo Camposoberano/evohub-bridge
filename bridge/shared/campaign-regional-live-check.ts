@@ -20,6 +20,7 @@ export async function conferir5895AntesDoEnvio(
   api: CrosscheckApi = { list: listInstances, post: instPost, get: instGet },
   expected?: { region: string; age: string },
   knownUnresolved: ReadonlyMap<string, string> = new Map(),
+  historical: ReadonlyMap<string, string> = new Map(),
 ): Promise<string> {
   const instances = await api.list();
   const select = (name: string) => {
@@ -87,10 +88,12 @@ export async function conferir5895AntesDoEnvio(
         const jid = String(chat.wa_chatid ?? "");
         const phone = String(chat.phone ?? "").replace(/\D/g, "");
         if (
-          chat.wa_isGroup || jid.endsWith("@g.us") ||
+          chat.wa_isGroup || jid.endsWith("@g.us") || /^(?!55)\d{8,15}@s\.whatsapp\.net$/.test(jid) ||
           /^55\d{10,11}$/.test(phone) ||
           /^55\d{10,11}@s\.whatsapp\.net$/.test(jid)
         ) continue;
+        const confirmed = historical.get(String(chat.id ?? ""));
+        if (confirmed) { chats[i] = { ...chat, phone: confirmed }; continue; }
         const identifier = jid || String(chat.wa_chatlid ?? "");
         if (!identifier) continue;
         if (knownUnresolved.get(String(chat.id ?? "")) === identifier) continue;
@@ -113,6 +116,9 @@ export async function conferir5895AntesDoEnvio(
         ) {
           chats[i] = { ...chat, phone: resolved };
         }
+      }
+      for (const [id, confirmed] of historical) {
+        chats.push({ id: `historico-confirmado:${id}`, phone: confirmed, wa_chatid: `${confirmed}@s.whatsapp.net` });
       }
       return avaliarHistorico5895(phone, ownResponse.data, chats, knownUnresolved);
     }

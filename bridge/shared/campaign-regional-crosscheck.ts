@@ -85,6 +85,8 @@ export function avaliarHistorico5895(
   for (const chat of chats) {
     const jid = String(chat.wa_chatid ?? "");
     if (chat.wa_isGroup || jid.endsWith("@g.us")) continue;
+    // JIDs internacionais válidos fora do Brasil não podem corresponder à base brasileira.
+    if (/^(?!55)\d{8,15}@s\.whatsapp\.net$/.test(jid) && !phones(chat).size) continue;
     const matchPhones = phones(chat), matchLid = lid(chat);
     if (
       [...matchPhones].some((p) => keys.has(p)) ||
