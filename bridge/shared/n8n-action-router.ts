@@ -76,6 +76,11 @@ export async function dispatchSoberanoAction(
     // `{ok:true,accepted:N}` aqui só travava a macro sem ganhar garantia. `accepted:0`
     // porque o n8n não reportou a contagem (a nota "N peças na fila" só sai quando reporta).
     if (response.ok && !sinalizaFalha) {
+      // Estas duas rotas usam Respond to Webhook; 200 vazio também ocorre quando
+      // o nó de enfileiramento falha. Sem aceite explícito o resultado é incerto.
+      if (request.action === "preco" || request.action === "video") {
+        return { ok: false, terminal: false, error: "n8n sem confirmação explícita de enfileiramento" };
+      }
       return { ok: true, accepted: 0, duplicate: false };
     }
     return {

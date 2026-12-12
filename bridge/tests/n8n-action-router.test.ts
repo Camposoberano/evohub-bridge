@@ -77,3 +77,14 @@ Deno.test("HTTP não-2xx é falha com o status no erro", async () => {
   assertEquals(r.ok, false);
   if (!r.ok) assertEquals(r.error, "n8n HTTP 500");
 });
+
+Deno.test("preço e vídeo exigem confirmação explícita mesmo quando n8n responde 200", async () => {
+  Deno.env.set("SOBERANO_N8N_WEBHOOK_SECRET", "x");
+  Deno.env.set("SOBERANO_N8N_BASE_URL", "https://automacao.soberano.pro");
+  for (const action of ["preco", "video"] as const) {
+    const req = { ...REQ, action };
+    assertEquals(await dispatchSoberanoAction(req, fakeSend("")), { ok: false, terminal: false, error: "n8n sem confirmação explícita de enfileiramento" });
+    assertEquals(await dispatchSoberanoAction(req, fakeSend(JSON.stringify({ ok: true, accepted: 5 }))), { ok: true, accepted: 5, duplicate: false });
+    assertEquals(await dispatchSoberanoAction(req, fakeSend(JSON.stringify({ ok: true, duplicate: true }))), { ok: true, accepted: 0, duplicate: true });
+  }
+});
