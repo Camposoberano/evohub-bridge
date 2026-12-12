@@ -28,9 +28,10 @@ Deno.test("não declara segurança quando há conversa sem identidade verificáv
 });
 Deno.test("ignora apenas identidade sem telefone explicitamente registrada; outras permanecem bloqueadas", () => {
   const known = { id: "record-1", wa_chatid: "other@lid" };
-  assertEquals(avaliarHistorico5895(phone, own, [known], new Set(["record-1"])), "sem_correspondencia_identificada");
-  assertEquals(avaliarHistorico5895(phone, own, [known, { id: "record-2", wa_chatid: "new@lid" }], new Set(["record-1"])), "identidade_5895_nao_resolvida");
-  assertEquals(avaliarHistorico5895(phone, own, [{ ...known, wa_chatlid: "abc@lid" }], new Set(["record-1"])), "correspondencia_5895");
+  assertEquals(avaliarHistorico5895(phone, own, [known], new Map([["record-1", "other@lid"]])), "sem_correspondencia_identificada");
+  assertEquals(avaliarHistorico5895(phone, own, [known, { id: "record-2", wa_chatid: "new@lid" }], new Map([["record-1", "other@lid"]])), "identidade_5895_nao_resolvida");
+  assertEquals(avaliarHistorico5895(phone, own, [{ ...known, wa_chatlid: "abc@lid" }], new Map([["record-1", "other@lid"]])), "correspondencia_5895");
+  assertEquals(avaliarHistorico5895(phone, own, [known], new Map([["record-1", "alterado@lid"]])), "identidade_5895_nao_resolvida");
 });
 Deno.test("exige identidade da linha de origem coerente", () => {
   assertEquals(

@@ -6,7 +6,7 @@ import { instGet, instPost, listInstances } from "./uazapi.ts";
 import { validarClassificacaoRegional } from "./campaign-regional-classification.ts";
 
 type Json = Record<string, unknown>;
-type Response = { ok: boolean; data: Json };
+type Response = { ok: boolean; data: Json; status?: number };
 type Instance = { name: string; status: string; token: string };
 export type CrosscheckApi = {
   list: () => Promise<Instance[]>;
@@ -19,6 +19,7 @@ export async function conferir5895AntesDoEnvio(
   phone: string,
   api: CrosscheckApi = { list: listInstances, post: instPost, get: instGet },
   expected?: { region: string; age: string },
+  knownUnresolved: ReadonlyMap<string, string> = new Map(),
 ): Promise<string> {
   const instances = await api.list();
   const select = (name: string) => {
@@ -92,10 +93,14 @@ export async function conferir5895AntesDoEnvio(
         ) continue;
         const identifier = jid || String(chat.wa_chatlid ?? "");
         if (!identifier) continue;
-        const detail = await api.post("/chat/details", otherToken, {
-          number: identifier,
-        });
-        if (!detail.ok) {
+        if (knownUnresolved.get(String(chat.id ?? "")) === identifier) continue;
+        let detail: Response | null = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          detail = await api.post("/chat/details", otherToken, { number: identifier });
+          if (detail.status !== 429) break;
+          await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)));
+        }
+        if (!detail?.ok) {
           throw new Error("detalhes de identidade 5895 indisponíveis");
         }
         const resolved = String(detail.data.phone ?? "").replace(/\D/g, "");
@@ -109,7 +114,7 @@ export async function conferir5895AntesDoEnvio(
           chats[i] = { ...chat, phone: resolved };
         }
       }
-      return avaliarHistorico5895(phone, ownResponse.data, chats);
+      return avaliarHistorico5895(phone, ownResponse.data, chats, knownUnresolved);
     }
     const next = pagination?.nextOffset;
     if (

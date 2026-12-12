@@ -74,7 +74,7 @@ export function avaliarHistorico5895(
   phone: string,
   own: Chat,
   chats: Chat[],
-  knownUnresolved: ReadonlySet<string> = new Set(),
+  knownUnresolved: ReadonlyMap<string, string> = new Map(),
 ): string {
   const keys = aliases(phone), ownPhones = phones(own), ownLid = lid(own);
   if (
@@ -91,7 +91,9 @@ export function avaliarHistorico5895(
       (matchLid && matchLid === ownLid)
     ) return "correspondencia_5895";
     // LIDs podem ser diferentes entre contas; sem telefone não se prova ausência.
-    if (!matchPhones.size && !knownUnresolved.has(String(chat.id ?? ""))) unknown = true;
+    const expected = knownUnresolved.get(String(chat.id ?? ""));
+    const identifier = String(chat.wa_chatid || chat.wa_chatlid || "");
+    if (!matchPhones.size && (!expected || expected !== identifier)) unknown = true;
   }
   return unknown
     ? "identidade_5895_nao_resolvida"
