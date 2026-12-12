@@ -7,6 +7,7 @@ import { timingSafeEqual } from "../shared/hmac.ts";
 import { env, optionalEnv } from "../shared/env.ts";
 import { type InboundAttachment, ingestInbound } from "../shared/inbound.ts";
 import { inboundErrorReason } from "../shared/inbound-error-reason.ts";
+import { decemberFlowClickKeys, isDecemberPriceOrVideoClick, reserveDecemberFlowClick } from "../shared/december-click-ownership.ts";
 import { accountForChannel } from "../shared/accounts.ts";
 import { instPost, listInstances, tokenForInstance } from "../shared/uazapi.ts";
 import { redactSecrets, sufixoContato } from "../shared/redact.ts";
@@ -269,17 +270,36 @@ async function handleInbound(db: ReturnType<typeof admin>, p: Json, rawEventId =
 
     // Clique interativo precisa responder primeiro. A sincronização com Chatwoot
     // pode sofrer latência e não deve segurar uma ação de compra/novo tamanho.
+    let ownedDecemberClick = false;
+    let skipDecemberReplay = false;
+    let decemberCompletedKey: string | null = null;
     if (msg.direction === "incoming" && msg.menuClickId) {
       try {
         // A Uazapi manda o título no lugar do id, e "Ver preço" vira clique do menu antigo.
         // Botão de campanha que o fluxo está esperando é respondido só pelo fluxo.
-        const doFluxo = await toqueEsperadoPelaCampanhaDezembro(
+        const keys = msg.metaMessageId && isDecemberPriceOrVideoClick(msg.menuClickId)
+          ? decemberFlowClickKeys(String(channel.id), msg.metaMessageId) : null;
+        let wasOwned = false;
+        if (keys) {
+          const { data, error } = await db.from("deliveries").select("delivery_id")
+            .eq("delivery_id", keys.owner).maybeSingle();
+          if (error) throw error;
+          wasOwned = Boolean(data);
+        }
+        const doFluxo = wasOwned || await toqueEsperadoPelaCampanhaDezembro(
           db,
           String(channel.id),
           msg.from,
           msg.menuClickId,
           msg.content,
         );
+        if (doFluxo && keys) {
+          const ownership = await reserveDecemberFlowClick(wasOwned,
+            () => claimDelivery(db, keys.owner, "december-flow-click"));
+          ownedDecemberClick = ownership === "owner";
+          skipDecemberReplay = ownership === "replay";
+          decemberCompletedKey = keys.completed;
+        }
         const clickClaimed = !doFluxo && await claimDelivery(
           db,
           `uazapi-click-${channel.id}-${msg.metaMessageId ?? msg.menuClickId}`,
@@ -296,6 +316,8 @@ async function handleInbound(db: ReturnType<typeof admin>, p: Json, rawEventId =
           );
         }
       } catch (e) {
+        // Sem saber quem é dono do clique, não despacha por outro caminho.
+        skipDecemberReplay = true;
         console.error("uazapi-webhook click erro:", rawEventId, inboundErrorReason(e));
         await db.from("events").insert({
           source: "uazapi",
@@ -354,6 +376,8 @@ async function handleInbound(db: ReturnType<typeof admin>, p: Json, rawEventId =
     }
 
     if (msg.direction === "incoming") {
+      // Reentrega do mesmo clique já pertence ao fluxo; nunca direcionar a outra rota.
+      if (skipDecemberReplay) continue;
       if (marketingConsentChoice(msg.menuClickId)) continue;
       if (isNegativeIntent(msg.content)) {
         try {
@@ -457,9 +481,18 @@ async function handleInbound(db: ReturnType<typeof admin>, p: Json, rawEventId =
               msg.menuClickId ?? null,
               msg.content,
             )
-          ) continue;
+          ) {
+            if (ownedDecemberClick && decemberCompletedKey) await claimDelivery(db, decemberCompletedKey, "december-flow-complete");
+            continue;
+          }
+          if (ownedDecemberClick) throw new Error("fluxo de dezembro não confirmou tratamento");
         } catch (e) {
           console.error("uazapi flow-inbound erro:", e);
+          if (ownedDecemberClick) {
+            await db.from("events").insert({ source: "uazapi", event_type: "inbound_action_failed", channel_id: channel.id,
+              payload: { raw_event_id: rawEventId || null, meta_message_id: msg.metaMessageId ?? null, reason: "Fluxo da campanha requer revisão" } }).then(() => {}, () => {});
+            continue;
+          }
         }
       }
 

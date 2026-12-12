@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { inboundCandidate, inboundState, inbound5895AlertCandidates, inbound5895AlertKey } from "../shared/inbound-incidents.ts";
+import { inboundActionOwnership, inboundCandidate, inboundState, inbound5895AlertCandidates, inbound5895AlertKey } from "../shared/inbound-incidents.ts";
 
 Deno.test("o clique do 5895 é identificado sem expor telefone inteiro", () => {
   const candidate = inboundCandidate({
@@ -66,4 +66,13 @@ Deno.test("incidente manual do 5895 não gera novo alerta; evento novo gera", ()
   assertEquals(candidates.map((item) => item.event_id), ["new"]);
   assertEquals(inbound5895AlertKey("new"), "alerta-5895-inbound-new");
   assertEquals(inbound5895AlertKey("old") === inbound5895AlertKey("new"), false);
+});
+
+Deno.test("campanha concluída não gera falso alerta; ação parcial exige revisão", () => {
+ const done = inboundActionOwnership(false, true, true, false);
+ assertEquals(inboundState(120_000, true, "menu_preco", done.claimed, done.failed), null);
+ const partial = inboundActionOwnership(false, true, false, false);
+ assertEquals(inboundState(120_000, true, "menu_preco", partial.claimed, partial.failed), "action_failed");
+ const error = inboundActionOwnership(false, true, true, true);
+ assertEquals(inboundState(120_000, true, "menu_preco", error.claimed, error.failed), "action_failed");
 });

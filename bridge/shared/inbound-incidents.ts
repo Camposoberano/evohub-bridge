@@ -6,6 +6,7 @@ import {
   normalizeHybridMenuClick,
 } from "./hybrid-menu.ts";
 import { type DbClient } from "./supabase.ts";
+import { decemberFlowClickKeys } from "./december-click-ownership.ts";
 
 type Json = Record<string, unknown>;
 type RawEvent = { id: string; received_at: string; payload: Json };
@@ -126,6 +127,10 @@ async function rowsIn(
   return result;
 }
 
+export function inboundActionOwnership(legacy: boolean, flowOwned: boolean, flowCompleted: boolean, reportedFailure: boolean): { claimed: boolean; failed: boolean } {
+  return { claimed: legacy || flowOwned, failed: reportedFailure || (flowOwned && !flowCompleted) };
+}
+
 export function inboundState(
   ageMs: number,
   hasMessage: boolean,
@@ -224,7 +229,9 @@ export async function auditInboundIncidents(
     return [
       `wa-${channelId}-${candidate.messageId}`,
       ...(candidate.choice
-        ? [`uazapi-click-${channelId}-${candidate.messageId}`]
+        ? [`uazapi-click-${channelId}-${candidate.messageId}`,
+          decemberFlowClickKeys(channelId, candidate.messageId).owner,
+          decemberFlowClickKeys(channelId, candidate.messageId).completed]
         : []),
     ];
   });
@@ -254,11 +261,16 @@ export async function auditInboundIncidents(
     const channelId = channel ? String(channel.id) : null;
     const message = messageById.get(candidate.messageId);
     const failure = failureByEvent.get(candidate.eventId);
-    const actionClaim = Boolean(
-      channelId &&
-        claimById.has(`uazapi-click-${channelId}-${candidate.messageId}`),
+    const flowKeys = channelId ? decemberFlowClickKeys(channelId, candidate.messageId) : null;
+    const flowOwned = Boolean(flowKeys && claimById.has(flowKeys.owner));
+    const flowCompleted = Boolean(flowKeys && claimById.has(flowKeys.completed));
+    // Com ownership sem conclusão, a entrega pode ter sido parcial: revisão manual.
+    const action = inboundActionOwnership(
+      Boolean(channelId && claimById.has(`uazapi-click-${channelId}-${candidate.messageId}`)),
+      flowOwned, flowCompleted, failure?.event_type === "inbound_action_failed",
     );
-    const actionFailed = failure?.event_type === "inbound_action_failed";
+    const actionClaim = action.claimed;
+    const actionFailed = action.failed;
     const ageMs = now.getTime() - Date.parse(candidate.receivedAt);
     const state = channelId
       ? inboundState(
