@@ -5,6 +5,7 @@ import { claimDelivery, publicTable } from "./supabase.ts";
 import { type Campaign, readCampaigns } from "./campaigns.ts";
 import { dentroDaJanela, PACE_PADRAO } from "./campaign-pace.ts";
 import { bloqueioPorContato } from "./gate-comercial.ts";
+import { entregaEmRevisao } from "./campaign-preflight.ts";
 import { isBotMutedForContact } from "./bot-mute.ts";
 import { gravadorDeFluxo } from "./flow-record.ts";
 import { accountForChannel } from "./accounts.ts";
@@ -132,6 +133,13 @@ export async function pumpCampaignAutoVideos(
     }
     if (!instance?.token) {
       result.blocked++;
+      continue;
+    }
+    try {
+      if (await entregaEmRevisao(db, String(item.contact_key))) { result.blocked++; continue; }
+    } catch (e) {
+      result.blocked++;
+      console.error("campaign-auto-video: revisão de entrega indisponível:", e);
       continue;
     }
     if (

@@ -15,7 +15,7 @@ Deno.test("trava de revisão é explícita e não altera status comercial",()=>{
 });
 
 Deno.test("campanha de outro número respeita trava do contato sem chamar provedor", async () => {
-  const { validarContatoAntesDaCampanha } = await import("../shared/campaign-preflight.ts");
+  const { validarContatoAntesDaCampanha, entregaEmRevisao } = await import("../shared/campaign-preflight.ts");
   let providerCalled = false;
   const original = globalThis.fetch;
   globalThis.fetch = () => { providerCalled = true; throw new Error("rede não deve ser chamada"); };
@@ -31,6 +31,7 @@ Deno.test("campanha de outro número respeita trava do contato sem chamar proved
   }
   try {
     const db = {from:(table:string)=>new Q(table)};
+    assertEquals(await entregaEmRevisao(db as never, "5585999999999"), true);
     const result = await validarContatoAntesDaCampanha({db:db as never,channelId:"canal-a",channelName:"5895",phone:"5585999999999",route:{instance:"fake",token:"fake"} as never});
     assertEquals(result,{eligible:false,reason:"entrega não confirmada: revisão pendente"});
     assertEquals(providerCalled,false);

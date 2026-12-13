@@ -129,6 +129,12 @@ async function findContacts(
   return [...unique.values()];
 }
 
+/** Consulta a trava de entrega em todos os canais, sem alterar conversas. */
+export async function entregaEmRevisao(db: DbClient, phone: string): Promise<boolean> {
+  const contacts = await findContacts(db, digits(phone), await whatsappChannels(db));
+  return contacts.some((contact) => contatoComEntregaEmRevisao(contact.attributes));
+}
+
 /**
  * Só autoriza envio se os dados internos e o WhatsApp ainda confirmarem que o contato pode
  * receber. Erros de consulta são transitórios: o chamador pausa a campanha inteira em vez

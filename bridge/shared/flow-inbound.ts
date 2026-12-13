@@ -13,7 +13,7 @@ import { readCampaigns } from "./campaigns.ts";
 import { escolherListener } from "./keyword-listeners.ts";
 import { dentroDaJanela, inicioDoDiaBrt, PACE_PADRAO } from "./campaign-pace.ts";
 import { alvosDeEspera, ehBotaoDeDezembro, esperaVelhaDemais, reforcoLiberado } from "./flow-followup.ts";
-import { validarContatoAntesDaCampanha } from "./campaign-preflight.ts";
+import { entregaEmRevisao, validarContatoAntesDaCampanha } from "./campaign-preflight.ts";
 import { EMBRAPA_5895_CAMPAIGN_ID, resolveEmbrapaOfferReply, shouldDeferEmbrapaPdf } from "./embrapa-offer-reply.ts";
 import { getHybridRoute } from "./hybrid.ts";
 import {
@@ -573,6 +573,15 @@ export async function pumpFlowTimeouts(
       .eq("id", p.channel_id).maybeSingle();
     if (!canal) continue;
 
+    // Não encerra o estado: uma resposta futura deve continuar o atendimento normalmente.
+    try {
+      if (await entregaEmRevisao(db, p.contact_key)) { resultado.bloqueados++; continue; }
+    } catch (e) {
+      resultado.bloqueados++;
+      console.error("flow-timeout: revisão de entrega indisponível:", e);
+      continue;
+    }
+
     // Clique/condução pelo atendente cala o bot: não dispara o timeout por cima.
     if (await isBotMutedForContact(db, String(canal.id), p.contact_key)) {
       resultado.bloqueados++;
@@ -757,6 +766,14 @@ export async function pumpFlowWaits(
       .eq("id", p.channel_id).maybeSingle();
     const canal = canalRes.data;
     if (!canal) continue;
+
+    try {
+      if (await entregaEmRevisao(db, p.contact_key)) { resultado.bloqueados++; continue; }
+    } catch (e) {
+      resultado.bloqueados++;
+      console.error("flow-wait: revisão de entrega indisponível:", e);
+      continue;
+    }
 
     // Reserva o passo: o webhook (lead respondeu durante a pausa) não pode processar junto.
     if (!await claimFlowStep(db, p.campaign_id, p.contact_key, p.step_id)) continue;
