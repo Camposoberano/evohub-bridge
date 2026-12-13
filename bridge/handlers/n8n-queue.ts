@@ -1,4 +1,5 @@
 import { admin } from "../shared/supabase.ts";
+import { entregaEmRevisao, contatoComEntregaEmRevisao } from "../shared/campaign-preflight.ts";
 import { optionalEnv } from "../shared/env.ts";
 import { confereSegredo, segredoDaFamilia } from "../shared/segredo-bridge.ts";
 import {
@@ -237,6 +238,25 @@ async function send(req: Request): Promise<Response> {
       .eq("funnel", MEGA_SORGO_7D_VERSION).maybeSingle();
     if (sequenceError || sequence?.status !== "running") {
       return json({ ok: true, sent: false, blocked: "sequencia-7d-pausada" });
+    }
+  }
+  // Não interrompe a resposta imediata ao cliente (dia 1), mas segura a cadência
+  // espontânea futura até uma revisão de entrega. Não muda outcome nem silencia o bot.
+  if (isSevenDay && !sevenDayOpening) {
+    try {
+      const contact = (conversation.contacts ?? {}) as Json;
+      const phone = [contact.phone, contact.external_contact_id]
+        .map((value) => String(value ?? "").replace(/\D/g, ""))
+        .find((value) => /^55\d{10,11}$/.test(value));
+      const held = contatoComEntregaEmRevisao(contact.attributes) ||
+        (phone ? await entregaEmRevisao(db, phone) : false);
+      if (held) {
+        await transitionSevenDaySequence(db, String(conversation.id), "paused", "entrega-sem-confirmacao");
+        return json({ ok: true, sent: false, blocked: "entrega-sem-confirmacao" });
+      }
+    } catch (error) {
+      console.error("n8n-queue: revisão de entrega indisponível", error);
+      return json({ ok: false, error: "falha ao conferir revisão de entrega" }, 503);
     }
   }
   const blocked = queueBlockReason(conversation);
