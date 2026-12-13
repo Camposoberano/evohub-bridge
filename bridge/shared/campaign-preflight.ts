@@ -99,15 +99,17 @@ async function findContacts(
     .maybeSingle();
   if (customerError) throw customerError;
 
+  let linkedContacts: Json[] = [];
   if (customer?.id) {
     const { data, error } = await db.from("contacts")
       .select("id,channel_id,external_contact_id,phone,attributes")
       .eq("customer_id", customer.id)
       .in("channel_id", channelIds);
     if (error) throw error;
-    if (data?.length) return data as Json[];
+    linkedContacts = (data ?? []) as Json[];
   }
 
+  // Busca também os registros legados mesmo se o cliente global já existir.
   // Compatibilidade com contatos importados antes da identidade global ser preenchida.
   const variants = [phone, `+${phone}`];
   const [byExternalId, byPhone] = await Promise.all([
@@ -123,7 +125,7 @@ async function findContacts(
   if (byExternalId.error) throw byExternalId.error;
   if (byPhone.error) throw byPhone.error;
   const unique = new Map<string, Json>();
-  for (const row of [...(byExternalId.data ?? []), ...(byPhone.data ?? [])]) {
+  for (const row of [...linkedContacts, ...(byExternalId.data ?? []), ...(byPhone.data ?? [])]) {
     unique.set(String(row.id), row as Json);
   }
   return [...unique.values()];

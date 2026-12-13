@@ -37,3 +37,21 @@ Deno.test("campanha de outro número respeita trava do contato sem chamar proved
     assertEquals(providerCalled,false);
   } finally { globalThis.fetch = original; }
 });
+
+Deno.test("trava legada em outro número vale mesmo com identidade global", async () => {
+  const { entregaEmRevisao } = await import("../shared/campaign-preflight.ts");
+  class Q {
+    private linked=false;
+    constructor(private table:string) {}
+    select() { return this; } eq(key:string) { if(key==="customer_id")this.linked=true; return this; } in() { return this; }
+    maybeSingle() { return Promise.resolve({data:{id:"cliente-global"},error:null}); }
+    then(resolve:(v:unknown)=>unknown) {
+      const data = this.table==="channels" ? [{id:"canal-a"},{id:"canal-b"}]
+        : this.table==="contacts" && this.linked ? [{id:"atual",attributes:{}}]
+        : this.table==="contacts" ? [{id:"legado",attributes:{delivery_review_hold:true}}] : [];
+      return Promise.resolve({data,error:null}).then(resolve);
+    }
+  }
+  const db={from:(table:string)=>new Q(table)};
+  assertEquals(await entregaEmRevisao(db as never,"5585999999999"),true);
+});
