@@ -2,7 +2,7 @@
 // A fila trabalha um destinatário por vez, então só consultamos o contato que já chegou
 // à vez dele — nunca a lista inteira de uma vez.
 import type { DbClient } from "./supabase.ts";
-import { deriveOutcome } from "./outcome-labels.ts";
+import { canonize, deriveOutcome, WA_PREFIX } from "./outcome-labels.ts";
 import { getDirectUazapiRoute, type HybridRoute } from "./hybrid.ts";
 import { instGet, instPost } from "./uazapi.ts";
 import { MEGA_SORGO_7D_VERSION } from "./mega-sorgo-7d-content.ts";
@@ -25,6 +25,22 @@ export class CampaignPreflightUnavailable extends Error {
 export type CampaignPreflightResult =
   | { eligible: true }
   | { eligible: false; reason: string };
+
+/** Suspende apenas campanhas; não muda o desfecho nem bloqueia respostas. */
+export function contatoComEntregaEmRevisao(attributes: unknown): boolean {
+  return !!attributes && typeof attributes === "object" &&
+    (attributes as Record<string, unknown>).delivery_review_hold === true;
+}
+
+/** A etiqueta suspende campanhas sem encerrar atendimento nem atribuir desinteresse. */
+export function bloqueioPorEntregaNaoConfirmada(labels: unknown): boolean {
+  if (!Array.isArray(labels)) return false;
+  return labels.some((label) => {
+    const raw = String(label);
+    const bare = raw.toLowerCase().startsWith(WA_PREFIX) ? raw.slice(WA_PREFIX.length) : raw;
+    return canonize(bare) === "nao confio";
+  });
+}
 
 function digits(value: unknown): string {
   return String(value ?? "").replace(/\D/g, "");
@@ -167,6 +183,10 @@ export async function validarContatoAntesDaCampanha(input: {
   const attributes = contacts.map((contact) =>
     (contact.attributes ?? {}) as Json
   );
+  if (attributes.some(contatoComEntregaEmRevisao)) {
+    return { eligible: false, reason: "entrega não confirmada: revisão pendente" };
+  }
+
   if (
     attributes.some((attrs) =>
       attrs.blocked === true || attrs.automation_excluded === true ||
@@ -193,6 +213,10 @@ export async function validarContatoAntesDaCampanha(input: {
       if (error) throw error;
       conversations.push(...(data ?? []) as Json[]);
     }
+  }
+
+  if (conversations.some((conversation) => bloqueioPorEntregaNaoConfirmada(conversation.labels))) {
+    return { eligible: false, reason: "entrega não confirmada: revisão pendente" };
   }
 
   if (
