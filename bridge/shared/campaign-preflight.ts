@@ -6,6 +6,7 @@ import { canonize, deriveOutcome, WA_PREFIX } from "./outcome-labels.ts";
 import { getDirectUazapiRoute, type HybridRoute } from "./hybrid.ts";
 import { instGet, instPost } from "./uazapi.ts";
 import { MEGA_SORGO_7D_VERSION } from "./mega-sorgo-7d-content.ts";
+import { equivalentBrazilianPhoneKeys } from "./phone-keys.ts";
 
 type Json = Record<string, unknown>;
 
@@ -111,7 +112,7 @@ async function findContacts(
 
   // Busca também os registros legados mesmo se o cliente global já existir.
   // Compatibilidade com contatos importados antes da identidade global ser preenchida.
-  const variants = [phone, `+${phone}`];
+  const variants = [...new Set(equivalentBrazilianPhoneKeys(phone).flatMap((key) => [key, `+${key}`]))];
   const [byExternalId, byPhone] = await Promise.all([
     db.from("contacts").select(
       "id,channel_id,external_contact_id,phone,attributes",

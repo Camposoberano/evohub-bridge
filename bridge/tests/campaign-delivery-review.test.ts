@@ -55,3 +55,20 @@ Deno.test("trava legada em outro número vale mesmo com identidade global", asyn
   const db={from:(table:string)=>new Q(table)};
   assertEquals(await entregaEmRevisao(db as never,"5585999999999"),true);
 });
+
+Deno.test("trava alcança números com e sem nono dígito", async () => {
+  const { entregaEmRevisao } = await import("../shared/campaign-preflight.ts");
+  let consultaVariantes:string[]=[];
+  class Q {
+    constructor(private table:string) {}
+    select() { return this; } eq() { return this; }
+    in(key:string,values:string[]) { if(key==="external_contact_id")consultaVariantes=values; return this; }
+    maybeSingle() { return Promise.resolve({data:null,error:null}); }
+    then(resolve:(v:unknown)=>unknown) {
+      const data=this.table==="channels" ? [{id:"x"}] : this.table==="contacts" && consultaVariantes.includes("558599999999") ? [{id:"c",attributes:{delivery_review_hold:true}}] : [];
+      return Promise.resolve({data,error:null}).then(resolve);
+    }
+  }
+  assertEquals(await entregaEmRevisao({from:(t:string)=>new Q(t)} as never,"5585999999999"),true);
+  assertEquals(consultaVariantes.includes("558599999999"),true);
+});
