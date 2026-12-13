@@ -118,8 +118,11 @@ export async function marcarEnviado(
   db: DbClient,
   id: string,
   now = Date.now(),
+  providerMessageIds?: string[],
 ): Promise<void> {
+  const ids = [...new Set((providerMessageIds ?? []).map((id) => id.trim()).filter(Boolean))];
   const { data, error } = await publicTable(db, "campaign_queue").update({
+    ...(providerMessageIds === undefined ? {} : { provider_message_ids: ids }),
     status: "sent",
     sent_at: new Date(now).toISOString(),
     updated_at: new Date(now).toISOString(),

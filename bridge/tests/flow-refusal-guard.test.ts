@@ -20,3 +20,22 @@ Deno.test("recusa durante uma sequência bloqueia as próximas peças", async ()
   assertEquals(calls,1); assertEquals(r.enviados,1); assertEquals(r.position,{stepId:null,done:true});
  } finally {globalThis.fetch=oldFetch; if(oldUrl===undefined)Deno.env.delete("EVOLUTION_HUB_URL"); else Deno.env.set("EVOLUTION_HUB_URL",oldUrl);}
 });
+
+Deno.test("ID retornado pelo provedor chega ao gravador mesmo em falha de espelhamento", async () => {
+  const oldFetch = globalThis.fetch;
+  const oldUrl = Deno.env.get("EVOLUTION_HUB_URL");
+  Deno.env.set("EVOLUTION_HUB_URL", "https://example.invalid");
+  globalThis.fetch = async () => new Response(JSON.stringify({ messages: [{ id: "PROVIDER_ID_123" }] }), { status: 200, headers: { "content-type": "application/json" } });
+  const ids: string[] = [];
+  try {
+    const result = await runFlow({ steps: [{ id: "a", kind: "text", text: "teste" }] }, { route: null, token: "fake", phoneNumberId: "fake" }, "5511999999999", null, Date.now(), async (_step, id) => {
+      if (id) ids.push(id);
+      throw new Error("espelhamento indisponível");
+    });
+    assertEquals(result.enviados, 1);
+    assertEquals(ids, ["PROVIDER_ID_123"]);
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldUrl === undefined) Deno.env.delete("EVOLUTION_HUB_URL"); else Deno.env.set("EVOLUTION_HUB_URL", oldUrl);
+  }
+});

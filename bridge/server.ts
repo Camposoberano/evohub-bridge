@@ -1822,13 +1822,18 @@ function startCampaignQueueLoop() {
             null,
             camp.flow,
           );
+          const providerMessageIds: string[] = [];
           const r = await runFlow(
             camp.flow,
             ch,
             item.contact_key,
             null,
             checkedAt,
-            gravador,
+            async (step, providerMessageId) => {
+              // Captura antes do espelhamento: falha no Chatwoot não pode apagar o recibo.
+              if (providerMessageId) providerMessageIds.push(providerMessageId);
+              await gravador(step, providerMessageId);
+            },
             vars,
             efeitos,
           );
@@ -1836,7 +1841,10 @@ function startCampaignQueueLoop() {
             channelId: String(canal.id),
           });
           if (r.enviados > 0) {
-            await marcarEnviado(db, item.id);
+            await marcarEnviado(db, item.id, Date.now(), providerMessageIds);
+            if (providerMessageIds.length < r.enviados) {
+              console.warn("campaign-queue: envio aceito sem todos os IDs do provedor", campaignId, item.contact_key.slice(-4));
+            }
             console.log(
               "campaign-queue:",
               campaignId,

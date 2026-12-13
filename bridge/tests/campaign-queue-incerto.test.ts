@@ -117,3 +117,19 @@ Deno.test("worker interrompido fecha só os itens abandonados, sem pausar a camp
     assertEquals(u.lt.updated_at, "2026-11-25T08:00:00.000Z");
   }
 });
+
+Deno.test("marcar enviado persiste IDs do provedor junto com estado sent", async () => {
+  const { marcarEnviado } = await import("../shared/campaign-queue.ts");
+  const fake = fakeDb(() => ({ data: [{ id: "item-1" }], error: null }));
+  await marcarEnviado(fake.db, "item-1", Date.parse("2026-12-13T12:00:00Z"), ["ABC", "ABC", " DEF ", ""]);
+  assertEquals(fake.ops[0].values?.status, "sent");
+  assertEquals(fake.ops[0].values?.provider_message_ids, ["ABC", "DEF"]);
+  assertEquals(fake.ops[0].filters, { id: "item-1", status: "processing" });
+});
+Deno.test("ID ausente não transforma envio aceito em falha ou repetição", async () => {
+  const { marcarEnviado } = await import("../shared/campaign-queue.ts");
+  const fake = fakeDb(() => ({ data: [{ id: "item-1" }], error: null }));
+  await marcarEnviado(fake.db, "item-1", Date.now(), []);
+  assertEquals(fake.ops[0].values?.status, "sent");
+  assertEquals(fake.ops[0].values?.provider_message_ids, []);
+});
