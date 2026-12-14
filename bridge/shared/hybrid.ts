@@ -12,6 +12,8 @@ import {
   uazapiConfigured,
 } from "./uazapi.ts";
 import { waitForVideoReceipt } from "./async-video-receipt.ts";
+import { orkesioClientForInstance, orkesioNativeEnabled } from "./orkesio-runtime.ts";
+import { orkesioButtons, orkesioList, orkesioMedia, orkesioText } from "./orkesio-message.ts";
 import { optionalEnv } from "./env.ts";
 import { admin } from "./supabase.ts";
 import { configuredChannel, readHybridConfig } from "./hybrid-config.ts";
@@ -249,6 +251,12 @@ export async function hybridSendText(
   text: string,
 ): Promise<SendResult | null> {
   try {
+    if (orkesioNativeEnabled(route.instance)) {
+      const client = await orkesioClientForInstance(route.instance, route.token);
+      const data = await client.sendMessage(orkesioText(to, text));
+      await recordRouteEvent(route, "send_success", "text", to, 200);
+      return { ok: true, status: 200, data, via: "uazapi" };
+    }
     const r = await uazInstPost("/send/text", route.token, {
       number: to,
       text,
@@ -282,6 +290,21 @@ export async function hybridSendMedia(
 ): Promise<SendResult | null> {
   const startedAt = Date.now();
   try {
+    if (orkesioNativeEnabled(route.instance)) {
+      const kind = opts.isVoice || mediaType === "audio" ? "voice" : mediaType;
+      if (!["voice", "image", "video", "document"].includes(kind)) throw new Error("Tipo de mídia Orkesio não suportado");
+      const client = await orkesioClientForInstance(route.instance, route.token);
+      const data = await client.sendMessage(orkesioMedia(to, mediaUrl, kind as "voice" | "image" | "video" | "document", {
+        caption: opts.caption, filename: opts.fileName,
+        trackSource: opts.asyncReceipt?.trackSource, trackId: opts.asyncReceipt?.trackId,
+      }));
+      if (opts.asyncReceipt) {
+        const receipt = await waitForVideoReceipt(route, { recipient: to, mediaUrl, trackId: opts.asyncReceipt.trackId, providerId: data.id, startedAt: opts.asyncReceipt.startedAt }, { maxWaitMs: opts.asyncReceipt.maxWaitMs });
+        return { ok: true, status: 200, data: { message_id: receipt.id, provider_status: receipt.status, confirmed_from: "provider_message_history" }, via: "uazapi" };
+      }
+      await recordRouteEvent(route, "send_success", mediaType, to, 200);
+      return { ok: true, status: 200, data, via: "uazapi" };
+    }
     const body: Json = {
       number: to,
       file: mediaUrl,
@@ -421,6 +444,12 @@ export async function hybridSendMenu(
   imageUrl?: string,
 ): Promise<SendResult | null> {
   try {
+    if (orkesioNativeEnabled(route.instance)) {
+      const client = await orkesioClientForInstance(route.instance, route.token);
+      const data = await client.sendMessage(orkesioButtons(to, text, buttons.slice(0, 3), imageUrl));
+      await recordRouteEvent(route, "send_success", "interactive", to, 200);
+      return { ok: true, status: 200, data, via: "uazapi" };
+    }
     const r = await uazInstPost(
       "/send/menu",
       route.token,
@@ -461,6 +490,12 @@ export async function hybridSendList(
   footerText?: string,
 ): Promise<SendResult | null> {
   try {
+    if (orkesioNativeEnabled(route.instance)) {
+      const client = await orkesioClientForInstance(route.instance, route.token);
+      const data = await client.sendMessage(orkesioList(to, text, sections, buttonLabel, footerText));
+      await recordRouteEvent(route, "send_success", "list", to, 200);
+      return { ok: true, status: 200, data, via: "uazapi" };
+    }
     const r = await uazInstPost(
       "/send/menu",
       route.token,

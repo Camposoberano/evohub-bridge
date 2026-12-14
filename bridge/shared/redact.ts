@@ -5,6 +5,14 @@ const SENSITIVE_KEYS =
   /(authorization|access[_-]?token|api[_-]?key|admintoken|channel[_-]?token|password|secret|token|bearer|credential)/i;
 
 export function redactSecrets(value: unknown): unknown {
+  // URLs embutidas em mensagens de erro podem conter o segredo em query string,
+  // mesmo quando a chave do objeto é apenas "message" ou "last_error".
+  if (typeof value === "string") {
+    return value.replace(
+      /([?&](?:token|access_token|api_key|apikey|secret|password)=)[^&#\s"']+/gi,
+      "$1[REDACTED]",
+    );
+  }
   if (Array.isArray(value)) return value.map(redactSecrets);
   if (!value || typeof value !== "object") return value;
 

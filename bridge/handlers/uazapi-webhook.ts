@@ -71,7 +71,10 @@ export async function handle(req: Request): Promise<Response> {
   const token = url.searchParams.get("token") ?? "";
   const expected = optionalEnv("UAZAPI_WEBHOOK_TOKEN") ??
     env("CHATWOOT_WEBHOOK_SECRET");
-  if (!confereSegredo(token, [expected], "uazapi-webhook")) {
+  // Durante a rotação gradual, aceita-se também o segredo anterior deste webhook.
+  // Não reaproveitar a rotação global do Chatwoot para um terceiro segredo.
+  const previous = optionalEnv("UAZAPI_WEBHOOK_TOKEN_ANTIGO");
+  if (!confereSegredo(token, [expected, previous], "uazapi-webhook")) {
     return new Response("unauthorized", { status: 401 });
   }
 

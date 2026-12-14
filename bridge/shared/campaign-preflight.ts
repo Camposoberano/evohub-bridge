@@ -5,6 +5,7 @@ import type { DbClient } from "./supabase.ts";
 import { canonize, deriveOutcome, WA_PREFIX } from "./outcome-labels.ts";
 import { getDirectUazapiRoute, type HybridRoute } from "./hybrid.ts";
 import { instGet, instPost } from "./uazapi.ts";
+import { orkesioClientForInstance, orkesioNativeEnabled } from "./orkesio-runtime.ts";
 import { MEGA_SORGO_7D_VERSION } from "./mega-sorgo-7d-content.ts";
 import { equivalentBrazilianPhoneKeys } from "./phone-keys.ts";
 
@@ -75,6 +76,13 @@ async function currentBlocklist(
     return cached.numbers;
   }
 
+  if (orkesioNativeEnabled(route.instance)) {
+    const client = await orkesioClientForInstance(route.instance, route.token);
+    const blocked = await client.blockedContacts();
+    const numbers = new Set(blocked.map((value) => digits(value.split("@")[0])));
+    blocklistCache.set(route.instance, { checkedAt: now, numbers });
+    return numbers;
+  }
   const response = await instGet("/chat/blocklist", route.token);
   if (!response.ok) {
     throw new CampaignPreflightUnavailable(
@@ -322,25 +330,20 @@ export async function validarContatoAntesDaCampanha(input: {
       };
     }
 
-    const response = await instPost("/chat/check", route.token, {
-      numbers: [phone],
-    });
-    if (!response.ok) {
-      throw new CampaignPreflightUnavailable(
-        `verificador WhatsApp indisponível (${response.status})`,
-      );
+    let available: boolean;
+    if (orkesioNativeEnabled(route.instance)) {
+      const checked = await (await orkesioClientForInstance(route.instance, route.token)).checkNumber(phone);
+      if (checked.status === "uncertain") throw new CampaignPreflightUnavailable("verificador Orkesio não confirmou este número");
+      available = checked.status === "available";
+    } else {
+      const response = await instPost("/chat/check", route.token, { numbers: [phone] });
+      if (!response.ok) throw new CampaignPreflightUnavailable(`verificador WhatsApp indisponível (${response.status})`);
+      const checked = rowsFrom(response.data);
+      const match = checked.find((row) => digits(row.query ?? row.number) === phone) ?? (checked.length === 1 ? checked[0] : undefined);
+      if (typeof match?.isInWhatsapp !== "boolean") throw new CampaignPreflightUnavailable("verificador WhatsApp não confirmou o resultado deste número");
+      available = match.isInWhatsapp;
     }
-    const checked = rowsFrom(response.data);
-    const match = checked.find((row) =>
-      digits(row.query ?? row.number) === phone
-    ) ??
-      (checked.length === 1 ? checked[0] : undefined);
-    if (typeof match?.isInWhatsapp !== "boolean") {
-      throw new CampaignPreflightUnavailable(
-        "verificador WhatsApp não confirmou o resultado deste número",
-      );
-    }
-    if (!match.isInWhatsapp) {
+    if (!available) {
       await db.from("clientes").update({
         on_whatsapp: false,
         enrich_status: "no_wa",
