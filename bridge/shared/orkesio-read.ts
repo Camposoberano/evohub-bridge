@@ -2,7 +2,7 @@
 // Autenticação e respostas conforme https://orkesio.com/docs/api/whatsapp-web/.
 import { interpretOrkesioSend } from "./orkesio-message.ts";
 export type OrkesioNumberCheck =
-  | { status: "available"; id: string }
+  | { status: "available"; id: string; lid?: string }
   | { status: "unavailable" }
   | { status: "uncertain" };
 
@@ -84,7 +84,13 @@ export class OrkesioReadClient {
     if (
       result.on_whatsapp === true && typeof result.id === "string" && result.id
     ) {
-      return { status: "available", id: result.id };
+      return {
+        status: "available",
+        id: result.id,
+        ...(typeof result.lid === "string" && result.lid
+          ? { lid: result.lid }
+          : {}),
+      };
     }
     return { status: "uncertain" };
   }

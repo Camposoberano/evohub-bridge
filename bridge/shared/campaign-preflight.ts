@@ -15,6 +15,17 @@ const TRINTA_DIAS_MS = 30 * 24 * 60 * 60_000;
 const BLOCKLIST_CACHE_MS = 60_000;
 
 type BlocklistCache = { checkedAt: number; numbers: Set<string> };
+
+// LIDs são identificadores opacos; sem o LID do destinatário não é possível
+// demonstrar que ele não está entre os bloqueados que só possuem LID.
+export function nativeBlockDecision(blocked: Set<string>, phone: string, recipientLid?: string): "blocked" | "clear" | "uncertain" {
+  const phones = equivalentBrazilianPhoneKeys(phone);
+  if (phones.some((p) => blocked.has(`${p}@s.whatsapp.net`))) return "blocked";
+  const lids = [...blocked].filter((x) => x.endsWith("@lid"));
+  if (!lids.length) return "clear";
+  if (!recipientLid || !recipientLid.endsWith("@lid")) return "uncertain";
+  return blocked.has(recipientLid) ? "blocked" : "clear";
+}
 const blocklistCache = new Map<string, BlocklistCache>();
 
 export class CampaignPreflightUnavailable extends Error {
@@ -79,7 +90,7 @@ async function currentBlocklist(
   if (orkesioNativeEnabled(route.instance)) {
     const client = await orkesioClientForInstance(route.instance, route.token);
     const blocked = await client.blockedContacts();
-    const numbers = new Set(blocked.map((value) => digits(value.split("@")[0])));
+    const numbers = new Set(blocked);
     blocklistCache.set(route.instance, { checkedAt: now, numbers });
     return numbers;
   }
@@ -323,7 +334,8 @@ export async function validarContatoAntesDaCampanha(input: {
   }
 
   try {
-    if ((await currentBlocklist(route, now)).has(phone)) {
+    const blocked = await currentBlocklist(route, now);
+    if (!orkesioNativeEnabled(route.instance) && blocked.has(phone)) {
       return {
         eligible: false,
         reason: "número está na lista de bloqueio do WhatsApp",
@@ -334,6 +346,11 @@ export async function validarContatoAntesDaCampanha(input: {
     if (orkesioNativeEnabled(route.instance)) {
       const checked = await (await orkesioClientForInstance(route.instance, route.token)).checkNumber(phone);
       if (checked.status === "uncertain") throw new CampaignPreflightUnavailable("verificador Orkesio não confirmou este número");
+      if (checked.status === "available") {
+        const decision = nativeBlockDecision(blocked, phone, checked.lid);
+        if (decision === "uncertain") throw new CampaignPreflightUnavailable("não foi possível conferir identificadores da lista de bloqueios");
+        if (decision === "blocked") return { eligible: false, reason: "número está na lista de bloqueio do WhatsApp" };
+      }
       available = checked.status === "available";
     } else {
       const response = await instPost("/chat/check", route.token, { numbers: [phone] });
