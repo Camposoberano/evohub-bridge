@@ -12,6 +12,7 @@ import {
   uazapiConfigured,
 } from "./uazapi.ts";
 import { waitForVideoReceipt } from "./async-video-receipt.ts";
+import { waitForOrkesioVideoReceipt } from "./orkesio-video-receipt.ts";
 import { orkesioClientForInstance, orkesioNativeEnabled } from "./orkesio-runtime.ts";
 import { orkesioButtons, orkesioList, orkesioMedia, orkesioText } from "./orkesio-message.ts";
 import { optionalEnv } from "./env.ts";
@@ -299,7 +300,7 @@ export async function hybridSendMedia(
         trackSource: opts.asyncReceipt?.trackSource, trackId: opts.asyncReceipt?.trackId,
       }));
       if (opts.asyncReceipt) {
-        const receipt = await waitForVideoReceipt(route, { recipient: to, mediaUrl, trackId: opts.asyncReceipt.trackId, providerId: data.id, startedAt: opts.asyncReceipt.startedAt }, { maxWaitMs: opts.asyncReceipt.maxWaitMs });
+        const receipt = await waitForOrkesioVideoReceipt(client, { recipient: to, mediaUrl, trackId: opts.asyncReceipt.trackId, providerId: data.id, startedAt: opts.asyncReceipt.startedAt }, { maxWaitMs: opts.asyncReceipt.maxWaitMs });
         return { ok: true, status: 200, data: { message_id: receipt.id, provider_status: receipt.status, confirmed_from: "provider_message_history" }, via: "uazapi" };
       }
       await recordRouteEvent(route, "send_success", mediaType, to, 200);
