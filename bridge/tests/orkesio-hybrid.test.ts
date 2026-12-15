@@ -4,6 +4,8 @@ import {
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   hybridSendMenu,
+  hybridSendList,
+  hybridSendMedia,
   hybridSendText,
   UncertainDeliveryError,
 } from "../shared/hybrid.ts";
@@ -30,6 +32,41 @@ const route = {
   token: "shared",
   channelId: "channel",
 };
+
+Deno.test("mídia e lista nativas preservam caixa, conteúdo e ID sem rota legada", async () => {
+  const previousFetch = globalThis.fetch;
+  const vars: Record<string, string> = {
+    UAZAPI_URL: "https://provider.invalid", UAZAPI_ADMIN_TOKEN: "admin",
+    ORKESIO_NATIVE_SENDS: "true", SUPABASE_URL: "https://db.invalid",
+    SUPABASE_SERVICE_ROLE_KEY: "test",
+  };
+  const old = Object.fromEntries(Object.keys(vars).map((key) => [key, Deno.env.get(key)]));
+  const bodies: Record<string, unknown>[] = [];
+  try {
+    for (const [key, value] of Object.entries(vars)) Deno.env.set(key, value);
+    globalThis.fetch = (url, init) => {
+      if (String(url).endsWith("/inbox/all")) return Promise.resolve(Response.json({inboxes:[{id:"inbox-6836", name:"6836",token:"shared",status:"connected"}]}));
+      if (String(url).endsWith("/messages")) {
+        assertEquals(new Headers(init?.headers).get("inboxid"), "inbox-6836");
+        bodies.push(JSON.parse(String(init?.body)));
+        return Promise.resolve(Response.json({id:`message-${bodies.length}`,status:"pending"}));
+      }
+      if (String(url).includes("/send/")) throw Error("rota legada não deve enviar");
+      return Promise.resolve(Response.json([]));
+    };
+    const media = await hybridSendMedia(route, "5511999999999", "https://example.com/imagem.jpg", "image", {caption:"Oferta"});
+    const list = await hybridSendList(route, "5511999999999", "Pacotes", [{title:"Escolha",rows:[{id:"2kg",title:"2 kg"}]}], "Ver pacotes");
+    assertEquals((media?.data as Record<string, unknown>)?.id, "message-1");
+    assertEquals((list?.data as Record<string, unknown>)?.id, "message-2");
+    assertEquals(bodies[0].type, "image");
+    assertEquals(bodies[0].text, "Oferta");
+    assertEquals(bodies[1].type, "list");
+    assertEquals(bodies[1].choices, [{id:"2kg",title:"2 kg",section:"Escolha"}]);
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const [key, value] of Object.entries(old)) value === undefined ? Deno.env.delete(key) : Deno.env.set(key, value);
+  }
+});
 
 Deno.test("motor usa inbox correta e preserva ID no envio nativo", async () => {
   const priorFetch = globalThis.fetch;
