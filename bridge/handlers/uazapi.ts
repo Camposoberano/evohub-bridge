@@ -9,6 +9,8 @@ import { addInboxMembers, createApiInbox, type CwAcct, envAcct, profileId, setIn
 import { acctByKey } from "../shared/accounts.ts";
 import { admin } from "../shared/supabase.ts";
 import { bloquearDisparoMassa6836 } from "../shared/campaign-6836-guard.ts";
+import { orkesioClientForInstance, orkesioNativeEnabled } from "../shared/orkesio-runtime.ts";
+import { orkesioText } from "../shared/orkesio-message.ts";
 
 const ASSIGN_BUCKET = "soberano-config";
 const ASSIGN_FILE = "instance-telas.json";
@@ -154,8 +156,20 @@ export async function handle(req: Request): Promise<Response> {
         const numbers = (body.numbers ?? []) as string[];
         return passthru(await instPost("/chat/check", token, { numbers }));
       }
-      case "send_text":
+      case "send_text": {
+        if (orkesioNativeEnabled(instance)) {
+          if (body.delay !== undefined && body.delay !== null && Number(body.delay) !== 0) {
+            return json({ error: "envio nativo com espera ainda não está validado" }, 400);
+          }
+          if (typeof body.number !== "string" || typeof body.text !== "string" || !body.number.trim() || !body.text.trim()) {
+            return json({ error: "número e texto são obrigatórios" }, 400);
+          }
+          const client = await orkesioClientForInstance(instance, token);
+          const result = await client.sendMessage(orkesioText(body.number, body.text));
+          return json(result);
+        }
         return passthru(await instPost("/send/text", token, { number: body.number, text: body.text, delay: body.delay }));
+      }
       case "campaign": {
         // disparo em massa com espaçamento (sender/simple). Um passo da timeline.
         const payload: Json = {
