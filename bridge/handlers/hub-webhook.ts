@@ -6,6 +6,8 @@
 // FB/IG e mídia: evento é persistido; tradução fica para Fase 2/3 (TODO marcados).
 import { segredoDaFamilia } from "../shared/segredo-bridge.ts";
 import { admin, claimDelivery, releaseDelivery } from "../shared/supabase.ts";
+import { claimSevenDayIntent } from "../shared/seven-day-intent-claim.ts";
+import { dispatchSevenDayPrice } from "../shared/seven-day-price-route.ts";
 import { redactSecrets, sufixoContato } from "../shared/redact.ts";
 import { verifyHubSignature } from "../shared/hmac.ts";
 import { env, optionalEnv } from "../shared/env.ts";
@@ -3956,7 +3958,7 @@ export async function handleMenuClick(
   menuId: string,
   acct?: CwAcct,
   inboundMessageId?: string,
-): Promise<{ sent: boolean; reason?: "already-sent-today" }> {
+): Promise<{ sent: boolean; reason?: "already-sent-today" | "duplicate-7d-intent" }> {
   const consentChoice = marketingConsentChoice(menuId);
   if (consentChoice) {
     await recordMarketingConsent({ db, channelId: String(channel.id), phone: from,
@@ -4052,6 +4054,10 @@ export async function handleMenuClick(
           .eq("chatwoot_conversation_id", seventCwId)
           .eq("funnel", MEGA_SORGO_7D_VERSION).eq("status", "running").maybeSingle();
         if (seq7d) {
+          if (["5895", "6836"].includes(String(channel.name)) &&
+            !await claimSevenDayIntent(db, String(channel.id), seventCwId, intent, inboundMessageId)) {
+            return { sent: false, reason: "duplicate-7d-intent" };
+          }
           // Lead em 7d perguntou algo. REGRA (2026-11-19): o 7d NUNCA para (trilha de educação). A
           // pergunta é respondida NA HORA e a próxima peça ganha um respiro (~3h) pra não colar. Preço
           // = tabela automática (dono reverteu "bot não manda R$"); acima de 4 ha a tabela manda falar
@@ -4059,7 +4065,10 @@ export async function handleMenuClick(
           // NÃO pausa, NÃO cancela, NÃO faz handoff que mate a cadência. Ver CLAUDE.md "pergunta 7d".
           let sent = false;
           if (menuId === "menu_preco") {
-            if (channel.name === "6836") {
+            if (channel.name === "5895") {
+              await dispatchSevenDayPrice(seventCwId, inboundMessageId);
+              sent = true;
+            } else if (channel.name === "6836") {
               const daily = await claimDailyIntent(db, String(channel.id), from, "preco");
               if (!daily.claimed) return { sent: false, reason: "already-sent-today" };
               try {
