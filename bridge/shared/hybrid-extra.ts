@@ -9,9 +9,31 @@
 //
 // Campos conferidos contra docs.uazapi.com/openapi-bundled.json (uazapiGO - WhatsApp API).
 import { instGet, instPost } from "./uazapi.ts";
-import type { HybridRoute, SendResult } from "./hybrid.ts";
+import {
+  type HybridRoute,
+  type SendResult,
+  UncertainDeliveryError,
+} from "./hybrid.ts";
+import {
+  orkesioClientForInstance,
+  orkesioNativeEnabled,
+} from "./orkesio-runtime.ts";
 
 type Json = Record<string, unknown>;
+
+async function enviarNativo(
+  route: HybridRoute,
+  body: Json,
+): Promise<SendResult> {
+  try {
+    const client = await orkesioClientForInstance(route.instance, route.token);
+    const data = await client.sendMessage(body);
+    return { ok: true, status: 200, data, via: "uazapi" };
+  } catch (error) {
+    // Sem fallback: uma resposta incerta pode representar um envio real.
+    throw new UncertainDeliveryError(error);
+  }
+}
 
 async function enviar(
   route: HybridRoute,
@@ -50,6 +72,22 @@ export function hybridSendPoll(
   opcoes: string[],
   selectableCount = 1,
 ): Promise<SendResult | null> {
+  if (orkesioNativeEnabled(route.instance)) {
+    if (
+      !opcoes.length || !Number.isInteger(selectableCount) ||
+      selectableCount < 0 || selectableCount > opcoes.length
+    ) {
+      return Promise.reject(new Error("enquete inválida"));
+    }
+    return enviarNativo(route, {
+      to,
+      type: "poll",
+      text,
+      choices: opcoes,
+      selectable_count: selectableCount,
+      options: { async: false },
+    });
+  }
   return enviar(route, "/send/menu", {
     number: to,
     type: "poll",
@@ -82,6 +120,30 @@ export function hybridSendCarousel(
   text: string,
   cards: CarouselCard[],
 ): Promise<SendResult | null> {
+  if (orkesioNativeEnabled(route.instance)) {
+    if (
+      !cards.length ||
+      cards.some((card) =>
+        [card.image, card.video, card.document].filter(Boolean).length !== 1 ||
+        !card.buttons.length
+      )
+    ) {
+      return Promise.reject(new Error("carrossel inválido"));
+    }
+    return enviarNativo(route, {
+      to,
+      type: "carousel",
+      text,
+      cards: cards.map((card) => ({
+        type: card.image ? "image" : card.video ? "video" : "document",
+        url: card.image ?? card.video ?? card.document,
+        text: card.text,
+        ...(card.filename ? { filename: card.filename } : {}),
+        choices: card.buttons.map(({ id, title }) => ({ id, title })),
+      })),
+      options: { async: false },
+    });
+  }
   return enviar(route, "/send/carousel", {
     number: to,
     text,
@@ -202,7 +264,9 @@ export async function checarProntidao(
     if (d.reachable === true) {
       // o campo exato varia com a resposta do WhatsApp; qualquer sinal explícito de bloqueio
       // vale mais que o default otimista
-      const bloqueado = JSON.stringify(d).match(/"(blocked|limited|restricted)"\s*:\s*true/i);
+      const bloqueado = JSON.stringify(d).match(
+        /"(blocked|limited|restricted)"\s*:\s*true/i,
+      );
       podeIniciar = !bloqueado;
       if (bloqueado) motivo = "WhatsApp sinaliza limite de novas conversas";
     }
