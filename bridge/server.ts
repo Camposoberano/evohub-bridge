@@ -49,6 +49,7 @@ import {
 } from "./handlers/funil-control.ts";
 import { pumpRecoveryChain } from "./shared/recovery-chain.ts";
 import { accountForChannel } from "./shared/accounts.ts";
+import { reconcileDue5895 } from "./shared/delivery-verification-runtime.ts";
 import { handle as metaTemplates } from "./handlers/meta-templates.ts";
 import { handle as flows } from "./handlers/flows.ts";
 import { handle as jevTest } from "./handlers/jev-test.ts";
@@ -221,6 +222,7 @@ const port = Number(Deno.env.get("PORT") ?? "8000");
 const version = {
   app: "evohub-bridge",
   features: [
+    ...(optionalEnv("DELIVERY_VERIFICATION_ENABLED") === "true" ? ["verificacao-72h-5895-ativa"] : []),
     "disparo-dezembro-reforco-travado",
     "uazapi-template-button-visible-title",
     "seven-day-approved-photos-no-short-clips",
@@ -1699,6 +1701,19 @@ function startCampaignQueueLoop() {
           if (isRecentAudienceCampaign(campaignId)) {
             ch.uazapiOnly = true;
           }
+          let deliveryVerification = false;
+          if (campaignId === DEZEMBRO_5895_CAMPAIGN_ID && optionalEnv("DELIVERY_VERIFICATION_ENABLED") === "true") {
+            const { data: attempt, error } = await publicTable(db, "delivery_verification_attempts")
+              .select("queue_id,state,campaign_id,channel_id,contact_key")
+              .eq("queue_id", item.id).maybeSingle();
+            if (error) throw error;
+            if (attempt) {
+              if (attempt.state !== "authorized" || attempt.campaign_id !== campaignId ||
+                attempt.channel_id !== item.channel_id || attempt.contact_key !== item.contact_key ||
+                String(canal.name) !== "5895") throw Error("tentativa de verificação indisponível ou divergente");
+              deliveryVerification = true;
+            }
+          }
           let preflight;
           try {
             preflight = await validarContatoAntesDaCampanha({
@@ -1711,6 +1726,7 @@ function startCampaignQueueLoop() {
               inboundDesde: campaignId === DEZEMBRO_5895_CAMPAIGN_ID
                 ? Date.now() - TRES_DIAS_MS
                 : undefined,
+              deliveryVerificationAuthorized: deliveryVerification,
             });
           } catch (error) {
             const motivo = error instanceof Error
@@ -1730,6 +1746,24 @@ function startCampaignQueueLoop() {
             continue;
           }
           if (!preflight.eligible) {
+            if (deliveryVerification && preflight.reason === "número não está mais no WhatsApp") {
+              let motivo = preflight.reason;
+              try {
+                const route = ch.route ?? await getDirectUazapiRoute(String(canal.id), String(canal.name ?? ""));
+                if (!route) throw Error("rota indisponível");
+                await marcarNumeroSemWhatsapp(route, item.contact_key);
+              } catch (error) {
+                motivo += "; etiqueta não compra pendente";
+                console.warn("verificação: etiqueta não compra pendente", item.contact_key.slice(-4), String(error).slice(0, 120));
+              }
+              const { error } = await publicTable(db, "delivery_verification_attempts")
+                .update({ state: "ineligible", updated_at: new Date().toISOString() })
+                .eq("queue_id", item.id).eq("state", "authorized");
+              if (error) throw error;
+              await pularItemAntesDoEnvio(db, campaignId, item.id, motivo);
+              tentarProximo = true;
+              continue;
+            }
             if (campaignId === "natal-6836-2026" && preflight.reason === "número não está mais no WhatsApp") {
               let motivo = preflight.reason;
               try {
@@ -1744,6 +1778,12 @@ function startCampaignQueueLoop() {
               if (released.error || released.data !== true) throw released.error ?? Error("falha ao liberar vaga");
               tentarProximo = true;
               continue;
+            }
+            if (deliveryVerification) {
+              const { error } = await publicTable(db, "delivery_verification_attempts")
+                .update({ state: "ineligible", updated_at: new Date().toISOString() })
+                .eq("queue_id", item.id).eq("state", "authorized");
+              if (error) throw error;
             }
             await pularItemAntesDoEnvio(db, campaignId, item.id, preflight.reason);
             console.log(
@@ -1804,6 +1844,10 @@ function startCampaignQueueLoop() {
             }
           }
 
+          if (deliveryVerification) {
+            const started = await publicRpc(db, "start_delivery_verification", { p_queue_id: item.id });
+            if (started.error || started.data !== true) throw started.error ?? Error("tentativa já iniciada ou indisponível");
+          }
           runFlowIniciado = true;
           // Variáveis do contato: perfil + snapshot do público (migration 0030, se houver).
           // Efeitos dos nós de lógica (ação/api/transfer). varsDoContato é tolerante: sem snapshot
@@ -1842,6 +1886,13 @@ function startCampaignQueueLoop() {
           });
           if (r.enviados > 0) {
             await marcarEnviado(db, item.id, Date.now(), providerMessageIds);
+            if (deliveryVerification) {
+              const safeId = r.enviados === 1 && providerMessageIds.length === 1 ? providerMessageIds[0] : null;
+              const { data: recorded, error } = await publicTable(db, "delivery_verification_attempts")
+                .update({ state: safeId ? "awaiting_receipt" : "uncertain", provider_message_id: safeId, sent_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+                .eq("queue_id", item.id).eq("state", "sending").select("queue_id");
+              if (error || recorded?.length !== 1) throw error ?? Error("registro de verificação não confirmado");
+            }
             if (providerMessageIds.length < r.enviados) {
               console.warn("campaign-queue: envio aceito sem todos os IDs do provedor", campaignId, item.contact_key.slice(-4));
             }
@@ -2183,6 +2234,21 @@ function startInboundWatchdogLoop() {
   console.log("inbound-watchdog loop ON (2min)");
 }
 
+function startDeliveryVerificationLoop() {
+  if (optionalEnv("DELIVERY_VERIFICATION_ENABLED") !== "true") return;
+  let busy = false;
+  agendarLoop("delivery-verification-5895", async () => {
+    const hour = Number(new Intl.DateTimeFormat("en-US", {timeZone: "America/Fortaleza", hour: "2-digit", hourCycle: "h23"}).format(new Date()));
+    if (hour !== 9 || busy) return;
+    busy = true;
+    try {
+      const counts = await reconcileDue5895(admin());
+      if (Object.keys(counts).length) console.log("revisão 72h 5895:", JSON.stringify(counts));
+    } catch (error) { console.error("revisão 72h 5895 indisponível:", String(error).slice(0, 180)); }
+    finally { busy = false; }
+  }, {intervaloMs: 60_000, primeiraEmMs: 30_000});
+}
+
 // O monitor operacional roda SEMPRE, fora do kill-switch: ele só observa e ALERTA (canal
 // caído, fila presa, inbound perdido) — não dispara nem reprocessa. Pausar a operação
 // (AUTO_LOOPS_ENABLED=false) não pode deixar o sistema cego justo quando algo pode quebrar.
@@ -2219,6 +2285,7 @@ if (optionalEnv("AUTO_LOOPS_ENABLED") === "false") {
   startResponsePriorityLoop();
   startDeferredEmbrapaPdfLoop();
   startCampaignQueueLoop();
+  startDeliveryVerificationLoop();
   startInboundWatchdogLoop();
   startUazapiCatchupLoop();
 }

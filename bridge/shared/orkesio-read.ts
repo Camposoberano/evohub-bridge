@@ -1,6 +1,7 @@
 // Cliente de leitura para preparar a migração. Não altera o provedor ativo.
 // Autenticação e respostas conforme https://orkesio.com/docs/api/whatsapp-web/.
 import { interpretOrkesioSend } from "./orkesio-message.ts";
+import { equivalentBrazilianPhoneKeys } from "./phone-keys.ts";
 export type OrkesioNumberCheck =
   | { status: "available"; id: string; lid?: string }
   | { status: "unavailable" }
@@ -58,6 +59,24 @@ export class OrkesioReadClient {
     return await this.request("/inbox/status", "GET");
   }
 
+  async messageById(id: string): Promise<ResponseRecord | null> {
+    if (!id.trim()) throw new Error("Identificador da mensagem ausente");
+    const data = await this.request(
+      `/messages?message_id=${encodeURIComponent(id)}`,
+      "GET",
+    );
+    if (!Array.isArray(data.messages)) {
+      throw new Error("Histórico Orkesio inválido");
+    }
+    const matches = data.messages.filter((item: unknown) =>
+      item && typeof item === "object" && (item as ResponseRecord).id === id
+    );
+    if (matches.length > 1) {
+      throw new Error("Identificador de mensagem ambíguo");
+    }
+    return matches.length ? matches[0] as ResponseRecord : null;
+  }
+
   async blockedContacts(): Promise<string[]> {
     const data = await this.request("/blocks", "GET");
     if (
@@ -77,7 +96,21 @@ export class OrkesioReadClient {
       return { status: "uncertain" };
     }
     const result = data.results[0] as ResponseRecord | null;
-    if (!result || result.query !== number || result.error) {
+    if (!result || result.query !== number) {
+      return { status: "uncertain" };
+    }
+    if (result.error) {
+      const match = typeof result.error === "string"
+        ? /^the number (\d+)@s\.whatsapp\.net is not on WhatsApp$/i.exec(
+          result.error.trim(),
+        )
+        : null;
+      if (
+        result.on_whatsapp === false && match &&
+        equivalentBrazilianPhoneKeys(number).includes(match[1])
+      ) {
+        return { status: "unavailable" };
+      }
       return { status: "uncertain" };
     }
     if (result.on_whatsapp === false) return { status: "unavailable" };

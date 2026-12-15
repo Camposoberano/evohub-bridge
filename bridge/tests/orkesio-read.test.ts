@@ -46,6 +46,56 @@ Deno.test("verificação Orkesio só confirma ausência com resposta inequívoca
   assertEquals((await client.checkNumber("5511999999999")).status, "uncertain");
 });
 
+Deno.test("ausência explícita da Orkesio exige número correspondente", async () => {
+  const results = [
+    {
+      query: "5511999999999",
+      on_whatsapp: false,
+      error: "the number 5511999999999@s.whatsapp.net is not on WhatsApp",
+    },
+    {
+      query: "5511999999999",
+      on_whatsapp: false,
+      error: "the number 5511888888888@s.whatsapp.net is not on WhatsApp",
+    },
+  ];
+  const fetcher = (() =>
+    Promise.resolve(
+      Response.json({ results: [results.shift()] }),
+    )) as typeof fetch;
+  const client = new OrkesioReadClient(
+    "https://example.test",
+    "secret",
+    "inbox",
+    fetcher,
+  );
+  assertEquals(
+    (await client.checkNumber("5511999999999")).status,
+    "unavailable",
+  );
+  assertEquals((await client.checkNumber("5511999999999")).status, "uncertain");
+});
+
+Deno.test("recibo é localizado pelo identificador exato na inbox correta", async () => {
+  const fetcher = ((url: string | URL | Request, init?: RequestInit) => {
+    assertEquals(String(url).includes("message_id=id-1"), true);
+    assertEquals(new Headers(init?.headers).get("inboxid"), "inbox-5895");
+    return Promise.resolve(
+      Response.json({ messages: [{ id: "id-1", status: "read" }] }),
+    );
+  }) as typeof fetch;
+  const client = new OrkesioReadClient(
+    "https://example.test",
+    "secret",
+    "inbox-5895",
+    fetcher,
+  );
+  assertEquals(await client.messageById("id-1"), {
+    id: "id-1",
+    status: "read",
+  });
+});
+
 Deno.test("lista de bloqueios inválida interrompe a conferência", async () => {
   const fetcher =
     (() =>

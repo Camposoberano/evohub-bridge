@@ -45,6 +45,13 @@ export function contatoComEntregaEmRevisao(attributes: unknown): boolean {
     (attributes as Record<string, unknown>).delivery_review_hold === true;
 }
 
+/** Exceção não libera outras causas de revisão nem deve apagar a marcação. */
+export function travaEntregaImpedeTentativa(attributes: unknown, authorized: boolean): boolean {
+  if (!contatoComEntregaEmRevisao(attributes)) return false;
+  const attrs = attributes as Record<string, unknown>;
+  return !authorized || attrs.delivery_review_reason !== "sem_recibo_60_dias";
+}
+
 /** A etiqueta suspende campanhas sem encerrar atendimento nem atribuir desinteresse. */
 export function bloqueioPorEntregaNaoConfirmada(labels: unknown): boolean {
   if (!Array.isArray(labels)) return false;
@@ -107,7 +114,7 @@ async function currentBlocklist(
   return numbers;
 }
 
-async function findContacts(
+export async function findContacts(
   db: DbClient,
   phone: string,
   channelIds: string[],
@@ -122,7 +129,7 @@ async function findContacts(
   let linkedContacts: Json[] = [];
   if (customer?.id) {
     const { data, error } = await db.from("contacts")
-      .select("id,channel_id,external_contact_id,phone,attributes")
+      .select("id,channel_id,external_contact_id,phone,attributes,updated_at")
       .eq("customer_id", customer.id)
       .in("channel_id", channelIds);
     if (error) throw error;
@@ -134,11 +141,11 @@ async function findContacts(
   const variants = [...new Set(equivalentBrazilianPhoneKeys(phone).flatMap((key) => [key, `+${key}`]))];
   const [byExternalId, byPhone] = await Promise.all([
     db.from("contacts").select(
-      "id,channel_id,external_contact_id,phone,attributes",
+      "id,channel_id,external_contact_id,phone,attributes,updated_at",
     )
       .in("channel_id", channelIds).in("external_contact_id", variants),
     db.from("contacts").select(
-      "id,channel_id,external_contact_id,phone,attributes",
+      "id,channel_id,external_contact_id,phone,attributes,updated_at",
     )
       .in("channel_id", channelIds).in("phone", variants),
   ]);
@@ -175,6 +182,8 @@ export async function validarContatoAntesDaCampanha(input: {
    * instante, pedido, orçamento e funil de 7 dias em andamento continuam impedindo.
    */
   inboundDesde?: number;
+  /** Exceção interna para uma tentativa autorizada e registrada por item da fila. */
+  deliveryVerificationAuthorized?: boolean;
   now?: number;
 }): Promise<CampaignPreflightResult> {
   const { db } = input;
@@ -211,7 +220,12 @@ export async function validarContatoAntesDaCampanha(input: {
   const attributes = contacts.map((contact) =>
     (contact.attributes ?? {}) as Json
   );
-  if (attributes.some(contatoComEntregaEmRevisao)) {
+  if (input.deliveryVerificationAuthorized && !attributes.some((attrs) =>
+    contatoComEntregaEmRevisao(attrs) && attrs.delivery_review_reason === "sem_recibo_60_dias"
+  )) {
+    return { eligible: false, reason: "trava de revisão original não está mais ativa" };
+  }
+  if (attributes.some((attrs) => travaEntregaImpedeTentativa(attrs, input.deliveryVerificationAuthorized === true))) {
     return { eligible: false, reason: "entrega não confirmada: revisão pendente" };
   }
 
@@ -243,7 +257,7 @@ export async function validarContatoAntesDaCampanha(input: {
     }
   }
 
-  if (conversations.some((conversation) => bloqueioPorEntregaNaoConfirmada(conversation.labels))) {
+  if (!input.deliveryVerificationAuthorized && conversations.some((conversation) => bloqueioPorEntregaNaoConfirmada(conversation.labels))) {
     return { eligible: false, reason: "entrega não confirmada: revisão pendente" };
   }
 
